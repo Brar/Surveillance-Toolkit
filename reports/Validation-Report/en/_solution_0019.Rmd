@@ -1,0 +1,18 @@
+
+::: {.content-visible unless-format="html"}
+\newpage
+:::
+
+### Activating a Cancelled Enrolment {#sec-solution-19}
+
+An enrolment that was cancelled by mistake can be activated again in the tracked entity dashboard, where the cancelled enrolment stays visible in the patient record. In this report, each entry in the list of cancelled enrolments links to the tracked entity dashboard of the patient record that holds the enrolment.
+
+Open the patient record in the tracked entity dashboard and select the cancelled enrolment from the history of enrolments, which the dashboard displays by date. Click on 'Activate' and confirm.
+
+Since only one patient enrolment can be open at a time, another patient enrolment that is currently open may have to be completed or closed before a cancelled enrolment can be activated.
+
+::: {.callout-note}
+Whether the 'Activate' button is available depends on the permissions of your user account on the NeoIPC Surveillance platform.
+If the button is greyed out or attempts to activate cancelled patient enrolments fail, it is likely that your user account does not have the required permissions.
+In principle, the person designated as your hospital's project manager in the NeoIPC Surveillance cooperation agreement will always have the necessary permissions and can instruct us to grant or revoke these permissions for other members of your team.
+:::

@@ -1,0 +1,88 @@
+{
+  "organisationUnits": [
+    {
+      "id": "OU_DEPT_C1",
+      "code": "DEPT_C1",
+      "displayName": "Department C1",
+      "displayShortName": "Department C1",
+      "displayDescription": "NeoIPC test unit DEPT_C1",
+      "openingDate": "2020-01-01T00:00:00.000",
+      "path": "/OU_NETWORK/TS5pOUJsdoa/OU_HOSP_1/OU_DEPT_C1",
+      "comment": "test unit",
+      "parent": {
+        "id": "OU_HOSP_1",
+        "code": "HOSP_01",
+        "displayName": "Hospital 1",
+        "displayShortName": "Hospital 1",
+        "displayDescription": "NeoIPC test unit HOSP_01",
+        "comment": "test unit",
+        "parent": {
+          "id": "TS5pOUJsdoa"
+        }
+      }
+    },
+    {
+      "id": "OU_DEPT_C2",
+      "code": "DEPT_C2",
+      "displayName": "Department C2",
+      "displayShortName": "Department C2",
+      "displayDescription": "NeoIPC test unit DEPT_C2",
+      "openingDate": "2020-01-01T00:00:00.000",
+      "path": "/OU_NETWORK/TS5pOUJsdoa/OU_HOSP_1/OU_DEPT_C2",
+      "comment": "test unit",
+      "parent": {
+        "id": "OU_HOSP_1",
+        "code": "HOSP_01",
+        "displayName": "Hospital 1",
+        "displayShortName": "Hospital 1",
+        "displayDescription": "NeoIPC test unit HOSP_01",
+        "comment": "test unit",
+        "parent": {
+          "id": "TS5pOUJsdoa"
+        }
+      }
+    },
+    {
+      "id": "OU_DEPT_C3",
+      "code": "DEPT_C3",
+      "displayName": "Department C3",
+      "displayShortName": "Department C3",
+      "displayDescription": "NeoIPC test unit DEPT_C3",
+      "openingDate": "2020-01-01T00:00:00.000",
+      "path": "/OU_NETWORK/P3M2xL6Gtbs/OU_HOSP_2/OU_DEPT_C3",
+      "comment": "test unit",
+      "parent": {
+        "id": "OU_HOSP_2",
+        "code": "HOSP_02",
+        "displayName": "Hospital 2",
+        "displayShortName": "Hospital 2",
+        "displayDescription": "NeoIPC test unit HOSP_02",
+        "comment": "test unit",
+        "parent": {
+          "id": "P3M2xL6Gtbs"
+        }
+      }
+    },
+    {
+      "id": "OU_DEPT_C4",
+      "code": "DEPT_C4",
+      "displayName": "Department C4",
+      "displayShortName": "Department C4",
+      "displayDescription": "NeoIPC test unit DEPT_C4",
+      "openingDate": "2020-01-01T00:00:00.000",
+      "path": "/OU_NETWORK/TS5pOUJsdoa/OU_HOSP_1/OU_DEPT_C4",
+      "comment": "test unit",
+      "parent": {
+        "id": "OU_HOSP_1",
+        "code": "HOSP_01",
+        "displayName": "Hospital 1",
+        "displayShortName": "Hospital 1",
+        "displayDescription": "NeoIPC test unit HOSP_01",
+        "comment": "test unit",
+        "parent": {
+          "id": "TS5pOUJsdoa"
+        }
+      }
+    }
+  ]
+}

@@ -222,8 +222,9 @@ solution_info <-tibble::tribble(
    8L, 14L, # Completing an Event Form
    9L, 15L, # Reopening a Closed Event Form to Make Changes
   12L, 16L, # Deleting an Event Form
-  11L, 17L, # Updating Calculated Values in Event Forms
-  18L, 18L  # Correcting the Day of Life at Admission
+   11L, 17L, # Updating Calculated Values in Event Forms
+   18L, 18L, # Correcting the Day of Life at Admission
+   19L, 19L  # Activating a Cancelled Enrolment
 )
 
 # The solutions a solution's text points at. A report that includes a

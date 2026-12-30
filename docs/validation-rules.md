@@ -1401,4 +1401,18 @@ If you reopened the enrolment to edit its forms, complete it again as well (see 
 For an infant transferred or readmitted after the day of birth, the day of life at admission is a value the team records on the admission form, not one the platform sets; if the recorded value is wrong, reopen the admission form for editing (see [Incompleting a Completed Event Form to Make Changes](#sec-solution-9)), correct the day of life, and complete it again (see [Completing an Event Form](#sec-solution-8)).
 The infection and procedure forms of the enrolment then need the same treatment as above: reopen them if completed (see [Incompleting a Completed Event Form to Make Changes](#sec-solution-9)), refresh the page (see [Updating Calculated Values in Event Forms](#sec-solution-11)) so the platform calculates their day of life again, and complete them again if they were completed (see [Completing an Event Form](#sec-solution-8)), completing a reopened enrolment too (see [Completing an Enrolment](#sec-solution-4)).
 
+### <a id="sec-solution-19"></a>Activating a Cancelled Enrolment
+
+An enrolment that was cancelled by mistake can be activated again in the tracked entity dashboard, where the cancelled enrolment stays visible in the patient record. In this report, each entry in the list of cancelled enrolments links to the tracked entity dashboard of the patient record that holds the enrolment.
+
+Open the patient record in the tracked entity dashboard and select the cancelled enrolment from the history of enrolments, which the dashboard displays by date. Click on 'Activate' and confirm.
+
+Since only one patient enrolment can be open at a time, another patient enrolment that is currently open may have to be completed or closed before a cancelled enrolment can be activated.
+
+> **Note:**
+>
+> Whether the 'Activate' button is available depends on the permissions of your user account on the NeoIPC Surveillance platform.
+> If the button is greyed out or attempts to activate cancelled patient enrolments fail, it is likely that your user account does not have the required permissions.
+> In principle, the person designated as your hospital's project manager in the NeoIPC Surveillance cooperation agreement will always have the necessary permissions and can instruct us to grant or revoke these permissions for other members of your team.
+
 <!-- Generated from the reports' sources by scripts/Build-ValidationRulesPage.ps1; do not edit by hand. -->

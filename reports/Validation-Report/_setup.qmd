@@ -28,6 +28,27 @@ support_email_address <- "NeoIPC-Support@charite.de"
 ```{r Check the rule sentences}
 #| include: false
 
+# The header's department line: the codes the render validates, sorted. The
+# header row and its term are one shape in every report's header, so the
+# joined text carries no markup of its own.
+header_department_text <- function(departments)
+  paste(dplyr::pull(departments, "code") |> sort(), collapse = ", ")
+
+# A department named the way the report's body names it: its metadata name
+# with its code, each escaped as typed, joined into a sentence the language
+# of the report joins its lists. A code the platform answered no department
+# for has no name, so the entry degrades to the code alone.
+department_names_text <- function(departments) {
+  if (nrow(departments) == 0L) return("")
+  join_names(
+    ifelse(is.na(departments$displayShortName),
+           escape_markdown(departments$code),
+           sprintf("%s (%s)",
+                   escape_markdown(departments$displayShortName),
+                   escape_markdown(departments$code))),
+    sR)
+}
+
 # The rules live in neoipcr, the sentences that render their findings in
 # this report's string resources, keyed by rule id, and the tables the
 # formatter adds labels and fallbacks with in `_mapping.qmd`. The checks below
@@ -154,72 +175,177 @@ dataset_options <- neoipcr::dhis2_dataset_options(
   include_ineligible_patients = TRUE,
   include_unenrolled_patients = TRUE,
   include_invalid_patients = TRUE,
+  # An enrolment cancelled by mistake is exactly what this report's reader
+  # has to see; neoipcr's own default leaves the cancelled ones out, so the
+  # report asks for them.
+  include_cancelled_enrollments = TRUE,
   # DHIS2 stores the German texts under "de", and "de_DE.UTF-8" is no language to
   # it. Five other languages have their country in it, such as el_GR
   # (metadata/package-languages.yml).
   locale = localeObj$language)
 
-data <- with_error_trace(neoipcr::import_dhis2(
-  connection_options = connection_options,
-  dataset_options = dataset_options))
+data <- with_error_trace(tryCatch(
+  neoipcr::import_dhis2(
+    connection_options = connection_options,
+    dataset_options = dataset_options),
+  # A department filter whose codes answer for no department the session can
+  # see is an anticipated state of the input, not a defect: the report names
+  # the codes as not found (the chunk below) and the body reads on. The same
+  # condition from a filter that resolves in part never reaches this branch.
+  neoipcr_empty_department_filter = function(cnd) {
+    logWarn(logger::skip_formatter(sprintf(
+      "The department filter named no department the platform returned: %s",
+      paste(departmentFilter, collapse = ", ")))
+    )
+    NULL}))
 
-# The dashboard links name the program the import resolved by its code.
-NeoIPC_ProgramId <- data$metadata$programId
-if (is.null(NeoIPC_ProgramId))
+# The dashboard links name the program the import resolved by its code. The
+# link-bearing sections read this only where the import returned a dataset;
+# without one there are no links to build, and the program id is not asked for.
+NeoIPC_ProgramId <- if (is.null(data)) NULL else data$metadata$programId
+if (!is.null(data) && is.null(NeoIPC_ProgramId))
   rlang::abort("The imported metadata carries no program id; the dashboard links cannot be built.")
 ```
 
 ```{r Filter metadata to in-scope departments}
 #| include: false
 
-# departmentFilter narrows which departments the validation runs over.
-# When NULL, every department returned by import_dhis2 is in scope.
-departments <- data$metadata$departments
-if (!rlang::is_null(departmentFilter))
-  departments <- departments |>
-    dplyr::filter(.data$code %in% departmentFilter)
+# departmentFilter narrows which departments the validation runs over;
+# when NULL, every department the import returned is in scope. The import
+# tells three states of a requested code apart, and the report gives each
+# its own sentence:
+#   1. it refuses (the import chunk's catch) when no requested code names a
+#      department the session may read: the codes are not found;
+#   2. it goes through and the one code asked for stands outside the
+#      returned dataset: the department exists and holds no record, since
+#      the import drops a department no record names (its postfilter
+#      cascade) and resolves what it can;
+#   3. it goes through and several codes were asked for while some stand
+#      outside the dataset: the report cannot tell, per code, which state
+#      holds — no records yet, a mistyped code, a test department, or a
+#      department invisible to the session.
+# The codes are counted with repetitions and empty entries removed, so the
+# same code given twice reads as case 2; every code the dataset leaves out
+# keeps no name to show and is named as typed.
+if (is.null(data)) {
+  departments <- dplyr::tibble(
+    department_key = integer(), code = character(),
+    displayShortName = character(), orgUnit = character())
+} else {
+  departments <- data$metadata$departments
+}
+requested_codes <- if (is.null(departmentFilter)) {
+  character()
+} else {
+  codes <- as.character(departmentFilter)
+  sort(unique(codes[!is.na(codes) & nzchar(codes)]))
+}
+codes_not_found <- setdiff(requested_codes, departments$code)
+codes_not_found_text <- department_names_text(dplyr::tibble(
+  code = codes_not_found, displayShortName = NA_character_))
+department_not_found_text <-
+  if (is.null(data) && length(requested_codes) > 0L)
+    as.character(interpolate_translation(sR$department_not_found,
+                                         codes = codes_not_found_text)) else ""
+department_no_record_text <-
+  if (!is.null(data) && length(codes_not_found) == 1L &&
+      length(requested_codes) == 1L)
+    as.character(interpolate_translation(sR$department_without_records,
+                                         departments = codes_not_found_text)) else ""
+department_state_unclear_text <-
+  if (!is.null(data) && length(codes_not_found) > 0L &&
+      length(requested_codes) > 1L)
+    as.character(interpolate_translation(sR$department_state_unclear,
+                                         codes = codes_not_found_text)) else ""
+
+# A department the import returns without a patient row is not a department
+# without a problem: the import keeps a department any record names, and a
+# department only an event-side leg or a finding context names survives with
+# no patient row of its own. The report names such departments apart from
+# the findings, by the same sentence case 2 gives a requested code.
+department_keys_with_records <- integer()
+if (!is.null(data) && "department_key" %in% names(data$patients))
+  department_keys_with_records <- unique(data$patients$department_key)
+departments_without_records <- departments |>
+  dplyr::filter(!.data$department_key %in% department_keys_with_records)
+departments_without_records_text <-
+  if (nrow(departments_without_records) > 0L)
+    as.character(interpolate_translation(
+      sR$department_without_records,
+      departments = department_names_text(departments_without_records))) else ""
+all_departments_without_records <-
+  nrow(departments) > 0L &&
+    nrow(departments_without_records) == nrow(departments)
+
+# The no-problems claim stands only where departments are in scope to speak
+# of: the request named none the dataset holds, or only ones no patient
+# record names, and the report would claim over an absence it just named.
+# An unfiltered render keeps the claim wherever the findings are silent.
+problems_claim_allowed <- (nrow(departments) > 0L || is.null(departmentFilter)) &&
+  !all_departments_without_records
+
+# The header names every code the report was asked for, including the ones
+# the dataset leaves out: such a code keeps no name to show and stands by
+# the code, as the intro names it.
+header_departments <- dplyr::bind_rows(
+  departments,
+  dplyr::tibble(code = codes_not_found, displayShortName = NA_character_))
 ```
 
 ```{r Validate}
 #| include: false
 
-# The state of the validation-exception list, which the header states, as
-# validation_exception_state() in reports/common/helpers.R derives it. An
-# unusable list is skipped rather than failing the render, so one bad list
-# cannot keep every department from its report; the header says so and the
-# log names the refusal.
-exception <- validation_exception_state(
-  params$applyValidationExceptions,
-  params$validationExceptionFile,
-  params$validationExceptionFileUploadedAt,
-  function(path) {
-    read <- neoipcr::read_validation_exceptions(path)
-    list(list = read, keys = neoipcr::resolve_validation_exceptions(data, read))
-  })
-exception_state <- exception$state
-if (identical(exception_state, "unusable"))
-  logWarn("The validation exception list was not applied: {exception$refusal}")
-exception_uploaded_at <- validation_exception_upload_time(params$validationExceptionFileUploadedAt)
-if (length(exception_uploaded_at) == 1L && is.na(exception_uploaded_at))
-  logWarn(logger::skip_formatter(sprintf(
-    "The upload time of the validation exception list, '%s', is not an ISO 8601 date and time with seconds and a zone, so the header leaves it out.",
-    params$validationExceptionFileUploadedAt)))
-
-# An empty `rules` value (NULL, or `[]` from the command line) means every
-# rule; a repeated id is applied once, so the header counts it once. An id
-# that is not a whole number is refused here rather than truncated to one.
-requested_rules <- unique(unlist(params$rules))
-if (length(requested_rules) == 0L) {
+# Without a dataset there is nothing to validate and nothing to exempt: the
+# findings are the empty list and the header says no exception list. Every
+# other state of the list is only asked where a dataset stands to validate.
+problems <- if (is.null(data)) {
+  exception <- list(state = "none", keys = NULL, refusal = NULL)
+  exception_uploaded_at <- NULL
+  # Nothing was refused of the render, so the header reads as if all rules
+  # stood to run — the statement is about the requested subset, which a
+  # missing dataset does not narrow.
   rules <- rule_ids
+  dplyr::tibble(rule_id = integer())
 } else {
-  if (!is.numeric(requested_rules) ||
-      !all(is.finite(requested_rules) & requested_rules == round(requested_rules)))
-    rlang::abort(sprintf(
-      "`rules` must name validation rules by their whole-number ids, not %s.",
-      paste(requested_rules, collapse = ", ")))
-  rules <- as.integer(requested_rules)
+  # The state of the validation-exception list, which the header states, as
+  # validation_exception_state() in reports/common/helpers.R derives it. An
+  # unusable list is skipped rather than failing the render, so one bad list
+  # cannot keep every department from its report; the header says so and the
+  # log names the refusal.
+  exception <- validation_exception_state(
+    params$applyValidationExceptions,
+    params$validationExceptionFile,
+    params$validationExceptionFileUploadedAt,
+    function(path) {
+      read <- neoipcr::read_validation_exceptions(path)
+      list(list = read, keys = neoipcr::resolve_validation_exceptions(data, read))
+    })
+  if (identical(exception$state, "unusable"))
+    logWarn("The validation exception list was not applied: {exception$refusal}")
+  exception_uploaded_at <- validation_exception_upload_time(
+    params$validationExceptionFileUploadedAt)
+  if (length(exception_uploaded_at) == 1L && is.na(exception_uploaded_at))
+    logWarn(logger::skip_formatter(sprintf(
+      "The upload time of the validation exception list, '%s', is not an ISO 8601 date and time with seconds and a zone, so the header leaves it out.",
+      params$validationExceptionFileUploadedAt)))
+
+  # An empty `rules` value (NULL, or `[]` from the command line) means every
+  # rule; a repeated id is applied once, so the header counts it once. An id
+  # that is not a whole number is refused here rather than truncated to one.
+  requested_rules <- unique(unlist(params$rules))
+  if (length(requested_rules) == 0L) {
+    rules <- rule_ids
+  } else {
+    if (!is.numeric(requested_rules) ||
+        !all(is.finite(requested_rules) & requested_rules == round(requested_rules)))
+      rlang::abort(sprintf(
+        "`rules` must name validation rules by their whole-number ids, not %s.",
+        paste(requested_rules, collapse = ", ")))
+    rules <- as.integer(requested_rules)
+  }
+  neoipcr::validate(data, rules = rules, exceptions = exception$keys)
 }
-problems <- neoipcr::validate(data, rules = rules, exceptions = exception$keys)
+exception_state <- exception$state
 
 # A rule the package could not run, for want of a column the dataset does not
 # hold, flags nothing and would read as clean. This import asks for every

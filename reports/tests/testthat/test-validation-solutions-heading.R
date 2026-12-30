@@ -33,6 +33,13 @@ with_mapping <- function(code) {
   support_email_address <<- "NeoIPC-Support@charite.de"
   records_exempted <<- FALSE
   warning_rule_ids <<- integer()
+  # A department request that exists and holds records: no sentence of the
+  # three states and the claim of no problem allowed, as the setup gives it.
+  department_not_found_text <<- ""
+  department_state_unclear_text <<- ""
+  department_no_record_text <<- ""
+  departments_without_records_text <<- ""
+  problems_claim_allowed <<- TRUE
   suppressWarnings(suppressMessages(
     eval(parse(mapping, encoding = "UTF-8"), envir = globalenv())))
   code(content)

@@ -23,6 +23,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `-ReviewCopyNote` gives one. The report's title and the names of all files of
   the build name the review copy as well, and the title page and the PDF's own
   rights statement leave out the licence and the citation.
+- The Validation Report lists the enrolments of its departments that the
+  platform holds as cancelled: under the heading "Cancelled Enrolments", one
+  entry per cancelled enrolment with the patient's NeoIPC-ID linking to the
+  tracked entity instance dashboard and the date of the enrolment's admission
+  event. The enrolments change no finding; the list stands behind the
+  problems, also in a report without problems, and a new solution says how to
+  activate an enrolment that was cancelled by mistake. The report also names
+  where the request and the returned records disagree — codes the platform
+  has no department for, the one department asked for that holds no patient
+  record, several codes some of which stand outside the returned records, and
+  a department of the report that holds no patient record — each with its own
+  sentence, so none of these reads as a department without a problem.
 
 ## [0.4.0-alpha] - 2026-12-30
 

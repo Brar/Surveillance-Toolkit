@@ -149,9 +149,12 @@ validation_region <- function(src, label) {
 # details (explanations and solutions per rule), the exceptions entry, the
 # findings table the run itself recorded, the skipped-rule attribute the
 # Validate region read, and the addresses of the import's requests. `locale_name`
-# is the locale of the render, whose texts stay English whatever it is, and
-# `list_names` the names of the lists in its language.
-validation_findings_render <- function(locale_name = "en", list_names = list()) {
+# is the locale of the render, whose texts stay English whatever it is,
+# `list_names` the names of the lists in its language, and `department_filter`
+# stands for the render's parameter of that name; it is NULL for every present
+# call, which renders the findings corpus as a report over all its departments.
+validation_findings_render <- function(locale_name = "en", list_names = list(),
+                                       department_filter = NULL) {
   # The mock is built before the directory change below: the fixture reader
   # resolves `tests/fixtures` by the caller's directory, and a path built
   # inside the report directory would resolve against the wrong level.
@@ -172,9 +175,9 @@ validation_findings_render <- function(locale_name = "en", list_names = list()) 
   locale <<- locale_name
   localeObj <<- parse_locales(locale_name)[[1]]
   language <<- localeObj$language
-  departmentFilter <<- NULL
+  departmentFilter <<- department_filter
   support_email_address <<- "NeoIPC-Support@charite.de"
-  params <<- list(departmentFilter = NULL,
+  params <<- list(departmentFilter = department_filter,
                   dhis2Scheme = "https",
                   dhis2Hostname = "dhis2.example.org",
                   dhis2Port = NULL, dhis2Path = NULL,
