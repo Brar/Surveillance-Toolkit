@@ -24,6 +24,7 @@ source("../common/withheld.R")
 source("metric-states.R")
 source("../common/antibiotic-table-shape.R")
 source("../common/legacy-dataset.R")
+source("../common/list-names.R")
 configure_logging(report = "partner-report")
 # Under Quarto/knitr, configure_logging() installs an output hook that routes R
 # warnings and messages into the unified log channel and keeps them out of the
@@ -1426,6 +1427,7 @@ if(is.null(localeObj$territory)){
 }
 
 sR <- get_string_resources(localeObj)
+sR$list_names <- read_list_names(localeObj)
 
 # The text and the tables print the language's decimal mark, which gt knows
 # for this very locale, and the string resources' group mark from five digits
@@ -1819,7 +1821,8 @@ if (!is.null(params$partnerDataFile)) {
     neoipcr::get_benchmark_data(own = unit_data, ref = reference_data)
   }
 }
-benchmark_data <- restore_legacy_agent_tables(benchmark_data)
+benchmark_data <- restore_legacy_agent_tables(benchmark_data) |>
+  name_antibiotics(sR$list_names)
 
 effects_caution <- network_effects_caution(benchmark_data)
 if (!is.null(effects_caution)) logWarn(effects_caution)

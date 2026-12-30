@@ -5,8 +5,8 @@
 # file, so its third-party names, citations, URLs, and licence terms are never sent to
 # translators) and prints each verbatim. The translatable words come from sR: the
 # section's intro, the three subsection headings, the sentence on what the report uses
-# a source for, the entry of the NeoIPC list, the "Licence" label, and the note on the
-# names of the income groups. A source states no licence or terms where its directory
+# a source for, the entry of the NeoIPC list, the "Licence" label, and the notes on the
+# names that the report translates. A source states no licence or terms where its directory
 # states none, and then its linked citation alone carries the attribution; no licence
 # is invented. A source stands here only where the report prints something of it,
 # which the report's setup reads off its own tables and pages with
@@ -87,6 +87,11 @@ source_entry <- function(id) {
   }
   if (id == "world_bank" && income_groups_translated()) {
     entry$note <- sR$sourcesAttributions$incomeGroupsTranslated
+  }
+  # The index's terms allow no change of its material, and NeoIPC's names of the
+  # groups in other languages are none of it.
+  if (id == "atc" && antibiotic_groups_translated(sR$list_names)) {
+    entry$note <- sR$sourcesAttributions$antibioticGroupsTranslated
   }
   entry
 }

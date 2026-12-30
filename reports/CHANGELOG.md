@@ -22,8 +22,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Italian ones yet, so check them before you give out a report in one of these languages. So far, the
   Reference Report comes in German, Greek, Spanish, Estonian, and Italian, the Partner Certificate in German
   and Italian, and the other three reports in German; asked for another language, a builder writes the report
-  in English. The names of the infectious agents are in English in every language, and so are those of the
-  antibiotics in the Partner Report and the Reference Report.
+  in English.
+- The reports name the antibiotics and their groups in the report's language: the Partner Report and the
+  Reference Report in the table of antibiotic use and the texts on it, the Patient Data Report and the
+  Validation Report wherever they name a substance. The names are those of NeoIPC's list of antibiotics, which
+  `scripts/Invoke-Localization.ps1 -Update` writes for the reports. A name without a translation prints in
+  English. In "Sources and Attributions", a report that prints translated names of the groups says that the
+  translation is not the WHO Collaborating Centre's.
 - The validation rules now have a public page, `docs/validation-rules.md`:
   every rule with its name, number, and one-sentence summary, what a failing
   rule takes out of the analyses — the flagged infection alone, the whole
@@ -962,8 +967,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
-- The Partner Report and the Reference Report import the names of the antibiotics in English. DHIS2 gave them
-  in the database language of the account that imports, so where the instance holds translations, the tables of
+- A calculated dataset holds the names of the antibiotics in English, whoever imported it. DHIS2 gave them in
+  the database language of the account that imports, so where the instance holds translations, the tables of
   antibiotic use could print German names in an English report.
 - The PDFs of the Partner and Reference Reports no longer give an included
   figure a transparency group twice. LaTeX's graphics driver wrapped every

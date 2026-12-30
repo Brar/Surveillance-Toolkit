@@ -308,6 +308,27 @@ test_that("the World Bank's entry speaks of a translation where one prints", {
                fixed = TRUE)
 })
 
+test_that("the entry of the ATC/DDD index speaks of a translation where a group's name is one", {
+  note <- section_strings$antibioticGroupsTranslated
+  expect_match(note, "the translation is not the WHO Collaborating Centre's",
+               fixed = TRUE)
+  atc <- sources_directory$atc
+  with_names <- function(names) run_section_chunk(
+    language = "de", strings = function(strings) {
+      strings$list_names <- list(antibiotics = names)
+      strings
+    })
+  section <- section_block(with_names(c(J01DH = "Carbapeneme")), atc$name)
+  # It stands beneath the terms, of whose material the names are none.
+  expect_match(section, paste0(trimws(atc$terms), "\n  - ", note), fixed = TRUE)
+  # Neither an edition that names the groups in English says so, nor one that
+  # translates the names of substances alone, which are no part of the index.
+  expect_no_match(run_section_chunk(), note, fixed = TRUE)
+  expect_no_match(run_section_chunk(language = "de"), note, fixed = TRUE)
+  expect_no_match(with_names(c(J01DH02 = "Meropenem-Trihydrat")), note,
+                  fixed = TRUE)
+})
+
 # ── Where a report uses a source ─────────────────────────────────
 
 # Rows of the engine's tables by their identity, and those of a dataset that

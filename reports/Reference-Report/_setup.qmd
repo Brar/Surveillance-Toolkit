@@ -22,6 +22,7 @@ source("../common/interval-flags.R")
 source("../common/withheld.R")
 source("../common/antibiotic-table-shape.R")
 source("../common/legacy-dataset.R")
+source("../common/list-names.R")
 source("../common/reference-editions.R")
 configure_logging(report = "reference-report")
 
@@ -163,6 +164,7 @@ if(is.null(localeObj$territory)){
 }
 
 sR <- get_string_resources(localeObj)
+sR$list_names <- read_list_names(localeObj)
 
 # The text and the tables print the language's decimal mark, which gt knows
 # for this very locale, and the string resources' group mark from five digits
@@ -312,6 +314,7 @@ if (!is.null(params$referenceDataFile)) {
 if (reference_edition_slug_of(reference_data) == "other") {
   rlang::warn(unpublished_edition_caution())
 }
+reference_data <- name_antibiotics(reference_data, sR$list_names)
 
 # The threshold the sparse footnotes name is the one the calculation stored
 # in the dataset (API-DESIGN.md §13.1.2)

@@ -2242,6 +2242,10 @@ sourcesAttributions:
   # Shown under the World Bank's entry only where the names of its income groups
   # stand translated in the report.
   incomeGroupsTranslated: "The names of the groups are translated here; the translation is not the World Bank's."
+  # Shown under the entry of the WHO ATC/DDD index only where the report prints
+  # the names of its groups of antibiotics in a translation. The WHO Collaborating
+  # Centre is that for Drug Statistics Methodology, which the entry names.
+  antibioticGroupsTranslated: "The names of the groups are translated here; the translation is not the WHO Collaborating Centre's."
 # Translators: what the validation rules did to the records that they flagged,
 # in the text above the table of these records in the Partner and Reference
 # Reports. The first text is for present data, the second for data of an earlier

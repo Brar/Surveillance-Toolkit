@@ -459,7 +459,9 @@ for (se_index in seq_len(nrow(se_forms))) {
 
       subst_named <- subst |>
         dplyr::left_join(substance_names, by = c("substance_code" = "code")) |>
-        dplyr::mutate(name = dplyr::coalesce(displayName, substance_code))
+        dplyr::mutate(name = names_in_language(
+          dplyr::coalesce(displayName, substance_code), substance_code,
+          sR$list_names$antibiotics))
       # A substance whose day count is not stored is stored nonetheless:
       # the copy names it and leaves the absent day count out.
       for (j in seq_len(nrow(subst_named))) {

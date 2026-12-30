@@ -51,6 +51,7 @@ install_render_setup <- function(report, ci) {
   source("../common/withheld.R")
   source("../common/antibiotic-table-shape.R")
   source("../common/legacy-dataset.R")
+  source("../common/list-names.R")
   # The Partner Report's setup sources its outlier framework whole at the top,
   # so every table chunk can classify measures with `classify_metrics()`; the
   # harness sources it the same way the render does, standing in the global
