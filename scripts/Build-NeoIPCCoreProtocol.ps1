@@ -535,13 +535,25 @@ foreach ($targetCulture in $targetCultures)
                 #
                 # -v stays. Only the gate was wrong; those same warnings are how the font substitution
                 # was found at all, and they are worth reading in the log without failing the build.
+                #
+                # One of them does fail it, read out of the output below: a character of the text that no
+                # font of the theme has. It is never a false alarm, since the PDF prints an empty box
+                # there, and it is easy to bring in, since a translation can use a character that no other
+                # language does.
                 if ($IsWindows) {
                     Write-Warning "Asciidoctor Mathematical is not supported on Windows. The STEM expressions will not be converted in your pdf output."
-                    asciidoctor-pdf @cultureArgs -a compress -a $revNumberArg -a $revRemark -a $revDate -v -D $artifactsFolder -o $([System.IO.Path]::GetFileName($outputFile)) $protocolFile
+                    asciidoctor-pdf @cultureArgs -a compress -a $revNumberArg -a $revRemark -a $revDate -v -D $artifactsFolder -o $([System.IO.Path]::GetFileName($outputFile)) $protocolFile 2>&1 | Tee-Object -Variable pdfMessages | Out-Host
                 } else {
-                    asciidoctor-pdf @cultureArgs -a compress -a $revNumberArg -a $revRemark -a $revDate -a mathematical-format=svg -r asciidoctor-mathematical -v -D $artifactsFolder -o $([System.IO.Path]::GetFileName($outputFile)) $protocolFile
+                    asciidoctor-pdf @cultureArgs -a compress -a $revNumberArg -a $revRemark -a $revDate -a mathematical-format=svg -r asciidoctor-mathematical -v -D $artifactsFolder -o $([System.IO.Path]::GetFileName($outputFile)) $protocolFile 2>&1 | Tee-Object -Variable pdfMessages | Out-Host
                 }
-                if (-not $?) { exit 1 }
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $missing = @($pdfMessages | Get-MissingPdfCharacter)
+                if ($missing) {
+                    # Without the file, or the next run would take it for up to date and pass.
+                    Remove-Item -LiteralPath $outputFile
+                    Write-Error -ErrorAction Continue "The PDF prints an empty box for $(($missing | ForEach-Object { "$($_.Character) ($($_.CodePoint))" }) -join ', '): no font of doc/NeoIPC.theme.yml has the character. Add a font that has it to 'fallbacks' there, or write the text without it."
+                    exit 1
+                }
             }
         }
     }
