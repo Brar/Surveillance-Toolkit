@@ -25,6 +25,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   catalogue translates them, and in English otherwise. The colophon and the appendix attribute every
   source of the list, now with the List of Recommended Names for bacteria of medical importance (LoRN),
   ECDC's HAI-Net ICU protocol, and BacDive.
+- The protocol is built in Lithuanian, Dutch, Swedish, and Ukrainian as well. Their translations are
+  complete machine drafts that wait for review.
 
 ### Changed
 
