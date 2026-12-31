@@ -278,8 +278,9 @@ backupReferenceDataset <- function(data, backupPath, password, sevenZip) {
   # waits for input must not survive the script.
   on.exit(child$kill(), add = TRUE)
   # One call to write_input() hands over only what the pipe takes and returns
-  # the bytes that were not written: on Linux every import above a couple of
-  # megabytes leaves a rest there, while Windows tends to take the whole
+  # the bytes that were not written: on Linux the child's input is a socket
+  # pair whose buffers hold only a few hundred thousand bytes, so a large
+  # import always leaves a rest there, while Windows tends to take the whole
   # vector at once. The write therefore repeats with the rest. A call that
   # wrote nothing gives a live child a moment to take more; a dead one is
   # noticed at once, and the wait below reports its exit status.
