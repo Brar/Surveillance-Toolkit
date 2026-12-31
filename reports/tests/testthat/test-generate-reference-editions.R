@@ -524,7 +524,7 @@ test_that("the archive takes the import, less its free text, under the password 
   local_seven_zip()
   run_dir <- withr::local_tempdir()
   archive <- file.path(run_dir, "a.7z")
-  passwords <- c("a password", "a&b|c<d>e^f!g'h,i;j=k\\l")
+  passwords <- c("a password", "a&b|c<d>e!g'h,i;j=k\\l")
   if (.Platform$OS.type == "unix") {
     passwords <- c(passwords, "a\"b", "50%HOME%", "end\\")
   }
@@ -746,6 +746,7 @@ test_that("a password that the archive would not have ends the run before the
     passwords[["quotation mark"]] <- c(
       "typed\"here", "typed%here", "typed\\", "typed\rhere", "typed\nhere",
       "typed\r\n")
+    passwords[["caret"]] <- "typed^here"
   }
   for (message in names(passwords)) {
     for (password in passwords[[message]]) {

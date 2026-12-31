@@ -168,9 +168,9 @@ findSevenZip <- function() {
 
 # Some installations stand 7-Zip in a batch file. Such a file can only be
 # started through cmd, and cmd reads a password with a percent sign, a
-# quotation mark, or a line break, a path with two percent signs, and a
-# backslash at the end otherwise than as typed. The refusals below and the
-# quoting in backupReferenceDataset() are for that case alone; a real
+# quotation mark, a caret, or a line break, a path with two percent signs,
+# and a backslash at the end otherwise than as typed. The refusals below and
+# the quoting in backupReferenceDataset() are for that case alone; a real
 # program is started directly, with no shell in between.
 sevenZipStandsAsBatchFile <- function(sevenZip) {
   grepl("[.](cmd|bat)$", tolower(sevenZip))
@@ -478,12 +478,13 @@ if (!is.null(backupDataset)) {
   if (.Platform$OS.type == "windows") {
     if (sevenZipStandsAsBatchFile(sevenZip)) {
       # The command line of cmd changes a password with one of these, and the
-      # archive would not open with the one given.
-      if (grepl("[\"%\r\n]|\\\\$", backupPassword)) {
+      # archive would not open with the one given; the caret, which later
+      # parsing layers take in pairs, is among them.
+      if (grepl("[\"%^\r\n]|\\\\$", backupPassword)) {
         rlang::abort(paste(
           "On Windows, when 7-Zip stands as a batch file, the password of the",
           "archive cannot contain a quotation mark (\"), a percent sign (%),",
-          "or a line break, or end in a backslash (\\)."
+          "a caret (^), or a line break, or end in a backslash (\\)."
         ))
       }
     } else if (grepl("\"", backupPassword, fixed = TRUE)) {

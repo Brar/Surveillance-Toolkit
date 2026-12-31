@@ -32,7 +32,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   backslash, and a path with a percent sign no longer end the build. On
   Windows, only an embedded quotation mark stays refused, since 7-Zip itself
   reads it as a quoting character of its own command line. Where 7-Zip stands
-  as a batch file, the earlier refusals hold.
+  as a batch file, the password still cannot contain a quotation mark, a
+  percent sign, a caret, or a line break, or end in a backslash: a batch file
+  cannot hand these characters on unchanged.
 
 ### Fixed
 
