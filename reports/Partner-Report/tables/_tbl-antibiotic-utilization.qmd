@@ -427,9 +427,13 @@ if (abx_prints) {
   ed_scale <- format(abx_rate_scale(tbl_data))
   # The two strings naming the table of risk and protective factors — the spanner
   # footnote and the combination-therapy note — print in their no-reference
-  # variants where the report leaves that table out, so a reference never names a
-  # table the reader does not get.
-  risk_table_in_report <- isTRUE(params$includeRiskDensityRateTable)
+  # variants where the report leaves that table out or it prints no department
+  # figures, where the reader instead gets the sentence that there are no data
+  # for that table. The test is the table's own print condition, in
+  # `_tbl-risk-density-rates.qmd`, with the switch before it.
+  risk_table_in_report <- isTRUE(params$includeRiskDensityRateTable) &&
+    !is.null(benchmark_data$usage_density_rate_table) &&
+    sum(benchmark_data$usage_density_rate_table$days_own, na.rm = TRUE) > 0
   ed_spanner_label <- if (new_shape) {
     interpolate_translation(ed_tbl$exposure_density_rate, scale = ed_scale)
   } else {

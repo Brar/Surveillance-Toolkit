@@ -46,7 +46,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Fixed
 
 - A note beneath a table of the Reference Report no longer refers to another
-  table the report does not show.
+  table the report does not show. In the Partner Report, the notes beneath the
+  table of risk and protective factors and the table of antibiotic use, and the
+  explanation of antibiotic use for a dataset of the earlier shape, no longer
+  name the other of those tables where that table prints no department
+  figures.
 
 ## [0.4.0-alpha] - 2026-12-30
 

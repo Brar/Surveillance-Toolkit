@@ -1301,12 +1301,16 @@ test_that("the per-agent table's notes explain the rate, the Total, and the colu
 test_that("the antibiotic methods text follows the department's own shape", {
   local((function() {
     leaked <- c("antibiotic_rate_engine", "antibiotic_methods",
+                "own_table_prints", "risk_table_prints",
                 "benchmark_data", "infectious_agent_rows", "params")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
+    params <<- modifyList(params, list(includeRiskDensityRateTable = FALSE))
     infectious_agent_rows <<- "groups"
     benchmark_data <<- list(antibiotic_utilization_table =
                               antibiotic_shape_benchmark()$antibiotic_utilization_table)
+    setup_definition("Partner-Report", "own_table_prints")
+    setup_definition("Partner-Report", "risk_table_prints")
     setup_definition("Partner-Report", "antibiotic_rate_engine")
     setup_definition("Partner-Report", "antibiotic_methods")
     expect_true(antibiotic_rate_engine)
@@ -1320,8 +1324,14 @@ test_that("the antibiotic methods text follows the department's own shape", {
     # counts per 100, so comparing the two would compare unlike scales.
     expect_no_match(collapse_ws(antibiotic_methods),
                     "Because of combination therapy", fixed = TRUE)
-    benchmark_data <<- list(antibiotic_utilization_table =
-                              fixture_antibiotic_old_render())
+    # The earlier-shape department beside a risk table that prints figures:
+    # the text may name that table, while the no-name variant stands where the
+    # report has the switch off or the table prints no figures.
+    benchmark_data <<- list(
+      antibiotic_utilization_table = fixture_antibiotic_old_render(),
+      usage_density_rate_table =
+        antibiotic_shape_benchmark()$usage_density_rate_table)
+    setup_definition("Partner-Report", "risk_table_prints")
     setup_definition("Partner-Report", "antibiotic_rate_engine")
     setup_definition("Partner-Report", "antibiotic_methods")
     expect_false(antibiotic_rate_engine)
@@ -1338,6 +1348,7 @@ test_that("the antibiotic methods text follows the department's own shape", {
     expect_no_match(collapse_ws(antibiotic_methods),
                     "risk and protective factors table", fixed = TRUE)
     params <<- modifyList(params, list(includeRiskDensityRateTable = TRUE))
+    setup_definition("Partner-Report", "risk_table_prints")
     setup_definition("Partner-Report", "antibiotic_methods")
     expect_match(collapse_ws(antibiotic_methods),
                  "shown in the risk and protective factors table", fixed = TRUE)

@@ -216,6 +216,27 @@ test_that("the days-of-therapy footnote names the table of antibiotic use only w
                   names_sentence, fixed = TRUE)
 })
 
+# The Partner decision is the department's own: the table of antibiotic use
+# prints its sentence that there are no data wherever the department's own
+# figures add up to nothing, and the scale sentence may not speak of a table
+# the reader does not get.
+test_that("the Partner days-of-therapy footnote names the table of antibiotic use only where the department's figures print", {
+  names_sentence <- "The table of antibiotic use gives the days of therapy"
+  shown <- render_case("Partner-Report", "none", "benchmark_data",
+                       exposure_dataset("Partner-Report"),
+                       "tbl-risk-density-rates",
+                       extras = list(includeAntibioticUtilisationTable = TRUE))
+  expect_match(paste(notes_at(shown, "stub"), collapse = " "),
+               names_sentence, fixed = TRUE)
+  no_figures <- exposure_dataset("Partner-Report")
+  no_figures$antibiotic_utilization_table$n_own[] <- 0
+  without <- render_case("Partner-Report", "none", "benchmark_data",
+                         no_figures, "tbl-risk-density-rates",
+                         extras = list(includeAntibioticUtilisationTable = TRUE))
+  expect_no_match(paste(notes_at(without, "stub"), collapse = " "),
+                  names_sentence, fixed = TRUE)
+})
+
 # NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier shape.
 test_that("a dataset of the earlier shape keeps its one heading and its notes", {
   datasets <- list(

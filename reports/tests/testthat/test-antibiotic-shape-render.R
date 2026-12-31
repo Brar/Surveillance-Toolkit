@@ -865,26 +865,31 @@ test_that("the Reference antibiotic-utilization table's earlier source note is t
 # that table out; all come back when it is in. The note is asserted on the
 # source notes alone and the footnote on the footnotes alone: the two clauses
 # overlap in wording, and a combined match could let one stand in for the other.
+util_text <- function(report, display, data, risk_in) {
+  tbl <- render_case(report, display, if (report == "Partner-Report") "benchmark_data" else "reference_data",
+                     data, label = "tbl-antibiotic-utilization",
+                     extras = list(includeRiskDensityRateTable = risk_in))
+  list(note = paste(source_note_texts(tbl), collapse = "\n"),
+       foot = paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n"),
+       all = paste(c(unlist(tbl$`_footnotes`$footnotes), source_note_texts(tbl)),
+                   collapse = "\n"))
+}
+
 test_that("the antibiotic-utilization table names the risk-factor table only where that table is in the report", {
-  util_text <- function(report, display, data, risk_in) {
-    tbl <- render_case(report, display, if (report == "Partner-Report") "benchmark_data" else "reference_data",
-                       data, label = "tbl-antibiotic-utilization",
-                       extras = list(includeRiskDensityRateTable = risk_in))
-    list(note = paste(source_note_texts(tbl), collapse = "\n"),
-         foot = paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n"),
-         all = paste(c(unlist(tbl$`_footnotes`$footnotes), source_note_texts(tbl)),
-                     collapse = "\n"))
-  }
   partner_new <- function(risk_in) {
     util_text("Partner-Report", "rate", antibiotic_shape_benchmark(), risk_in)
   }
   reference_new <- function(risk_in) {
     util_text("Reference-Report", "none", antibiotic_shape_reference(), risk_in)
   }
+  # The earlier-shape antibiotic table beside the benchmark fixture's table of
+  # risk and protective factors, which has figures: the switch is on here, and
+  # the table with figures is what the notes may name.
   partner_stored <- function(risk_in) {
-    util_text("Partner-Report", "rate",
-              list(antibiotic_utilization_table = fixture_antibiotic_old_render()),
-              risk_in)
+    util_text("Partner-Report", "rate", list(
+      antibiotic_utilization_table = fixture_antibiotic_old_render(),
+      usage_density_rate_table = antibiotic_shape_benchmark()$usage_density_rate_table),
+      risk_in)
   }
   reference_stored <- function(risk_in) {
     util_text("Reference-Report", "none", antibiotic_shape_reference_stored(), risk_in)
@@ -910,6 +915,65 @@ test_that("the antibiotic-utilization table names the risk-factor table only whe
     expect_no_match(stored_shape(FALSE)$all, "risk and protective factors",
                     fixed = TRUE)
   }
+})
+
+# The Partner decision follows the department's own figures: the table of risk
+# and protective factors prints its sentence that there are no data wherever
+# the department's days of any factor add up to nothing, and neither the
+# spanner footnote nor the combination-therapy note may name a table the
+# reader does not get.
+test_that("the antibiotic-utilization table names the risk-factor table only where it prints the department's figures", {
+  no_days <- function(dataset) {
+    dataset$usage_density_rate_table$days_own[] <- 0
+    dataset
+  }
+  stored <- list(
+    antibiotic_utilization_table = fixture_antibiotic_old_render(),
+    usage_density_rate_table = antibiotic_shape_benchmark()$usage_density_rate_table)
+  for (data in list(antibiotic_shape_benchmark(), stored)) {
+    without <- util_text("Partner-Report", "rate", no_days(data), TRUE)
+    expect_no_match(without$all, "table of risk and protective factors",
+                    fixed = TRUE)
+  }
+})
+
+# The stored methods text names the table of risk and protective factors only
+# where that table prints the department's figures: the reader of the sentence
+# that there are no data gets the variant without the name. The choice is the
+# setup's, at `antibiotic_methods`, which the chunk at
+# `_tbl-antibiotic-utilization.qmd` only prints.
+test_that("the stored methods text names the risk-factor table only where it prints the department's figures", {
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "none")
+  params <<- list(includeRiskDensityRateTable = TRUE,
+                  includeMethodsTexts = TRUE)
+  src <- knitr::purl(report_path("Partner-Report", "_setup.qmd"),
+                    quiet = TRUE, output = tempfile(fileext = ".R"))
+  methods_over <- function(benchmark) {
+    benchmark_data <<- benchmark
+    for (name in c("own_table_prints", "risk_table_prints",
+                   "antibiotic_rate_engine", "antibiotic_methods")) {
+      setup_definition("Partner-Report", name, src = src, optional = TRUE)
+    }
+    collapse_ws(as.character(get("antibiotic_methods", envir = globalenv())))
+  }
+  with_days <- list(
+    antibiotic_utilization_table = fixture_antibiotic_old_render(),
+    usage_density_rate_table = antibiotic_shape_benchmark()$usage_density_rate_table)
+  expect_match(methods_over(with_days),
+               "shown in the risk and protective factors table", fixed = TRUE)
+  without_days <- with_days
+  without_days$usage_density_rate_table$days_own[] <- 0
+  expect_no_match(methods_over(without_days),
+                  "risk and protective factors table", fixed = TRUE)
+  params <<- list(includeRiskDensityRateTable = FALSE,
+                  includeMethodsTexts = TRUE)
+  expect_no_match(methods_over(with_days),
+                  "risk and protective factors table", fixed = TRUE)
 })
 
 # A share whose first quartile is zero carries the engine's zero note — what

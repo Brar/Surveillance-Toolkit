@@ -332,11 +332,17 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   # formula, which does not hold for it.
   if (rd_new_shape) {
     # The footnote's scale sentence names the table of antibiotic use; the
-    # variant without it prints when the report leaves that table out, so a
-    # reference never names a table the reader does not get. Each call fills
-    # exactly the placeholders of the variant it names, so the interpolation
-    # gate can check both against their own templates.
-    dot_footnote <- if (isTRUE(params$includeAntibioticUtilisationTable))
+    # variant without it prints when the report leaves that table out or it
+    # prints no department figures, where the reader instead gets the sentence
+    # that there are no data for that table. The test is the table of antibiotic
+    # use's own print condition, in `_tbl-antibiotic-utilization.qmd`, with the
+    # switch before it. Each call fills exactly the placeholders of the variant
+    # it names, so the interpolation gate can check both against their own
+    # templates.
+    abx_table_in_report <- isTRUE(params$includeAntibioticUtilisationTable) &&
+      !is.null(benchmark_data$antibiotic_utilization_table) &&
+      sum(benchmark_data$antibiotic_utilization_table$n_own, na.rm = TRUE) > 0
+    dot_footnote <- if (abx_table_in_report)
       interpolate_translation(
         sR$`tbl-risk-density-rates`$days_of_therapy_footnote,
         rows = paste(sR$access, sR$watch, sR$reserve, sR$not_classified, sep = ", "),
