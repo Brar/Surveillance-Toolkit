@@ -1885,6 +1885,8 @@ own_table_prints <- function(switched_on, slots, count = "n_own") {
 risk_table_prints <- own_table_prints(
   params$includeRiskDensityRateTable, "usage_density_rate_table",
   count = "days_own")
+antibiotic_table_prints <- own_table_prints(
+  params$includeAntibioticUtilisationTable, "antibiotic_utilization_table")
 # The rows of the tables of infectious agents that print, under the label of each
 # table's chunk.
 printed_agent_rows <- function(switched_on, slots) {
@@ -2007,6 +2009,14 @@ surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
 # (ICHI) stands beneath the table of surgical procedures where the prose may name
 # that table. A list on the title page names an income group for the
 # department's own countries or for the reference's.
+# Where a methods text prints, the closing section lists what that text names,
+# department figures or not: the explanation of the risk densities names WHO's
+# AWaRe categories. The ATC classification stands with the table of antibiotic
+# use itself: that table's caption names ATC and prints above the sentence that
+# stands in for a department whose antibiotic figures add up to nothing,
+# explanation or not, while no caption of the table of risk factors names AWaRe.
+risk_methods_prints <- params$includeRiskDensityRateTable &&
+  params$includeMethodsTexts
 source_places <- places_of_sources(
   agent_tables = printed_agent_tables,
   bsi_kinds = params$includeIncidenceDensityTable &&
@@ -2015,20 +2025,24 @@ source_places <- places_of_sources(
           benchmark_data$incidence_density_rate_table$inf),
   risk_factors = if (risk_table_prints)
     benchmark_data$usage_density_rate_table$factor,
-  antibiotic_use = own_table_prints(
-    params$includeAntibioticUtilisationTable, "antibiotic_utilization_table"),
+  antibiotic_use = antibiotic_table_prints,
   surgical_procedures = surgery_prose_names_table,
   income_groups =
     names_an_income_group(benchmark_data$metadata$own$countries) ||
     ("ref" %in% benchmark_data$dataset_names &&
-       names_an_income_group(benchmark_data$metadata$ref$countries)))
+       names_an_income_group(benchmark_data$metadata$ref$countries)),
+  risk_methods_prints = risk_methods_prints,
+  antibiotic_included = params$includeAntibioticUtilisationTable)
 infectious_agents_release <- stored_infectious_agents_release(
   list(benchmark_data$metadata$own, benchmark_data$metadata$ref))
-# Which names the section says to be translated: those of which a table prints
-# one. A language can have names and a dataset no row that takes any.
+# Which names the section says to be translated: those a printed table actually
+# carries. A table switched on whose department figures add up to nothing names
+# the classification in its entry and prints no group's name to translate. A
+# language can have names and a printed table no row that takes any.
 names_translated <- c(
-  antibiotic_groups = antibiotic_groups_translated(
-    benchmark_data$antibiotic_utilization_table, list_names),
+  antibiotic_groups = antibiotic_table_prints &&
+    antibiotic_groups_translated(
+      benchmark_data$antibiotic_utilization_table, list_names),
   infectious_agents = ia_any_translated(
     printed_agent_tables, list_names$infectious_agents))
 

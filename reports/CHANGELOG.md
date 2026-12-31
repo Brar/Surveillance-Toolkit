@@ -36,7 +36,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   exposure densities that prints no figures without its explanation still lists
   no AWaRe, as before: its caption names none. The ATC entry speaks of
   translated group names only where that table prints figures in a language
-  that carries the names.
+  that carries the names. The Partner Report's section follows the same rule on
+  its own conditions: AWaRe stands under the table of risk factors where its
+  rows print or its explanation does, and under the table of antibiotic use on
+  that table's figures alone; the ATC classification stands wherever that
+  table is switched on, since its caption names ATC; and the entry speaks of
+  translated group names only where that table prints a group's name.
 
 ### Fixed
 
