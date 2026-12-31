@@ -277,17 +277,31 @@ backupReferenceDataset <- function(data, backupPath, password, sevenZip) {
   # However this function ends, the child is ended with it: a 7-Zip that still
   # waits for input must not survive the script.
   on.exit(child$kill(), add = TRUE)
-  wrote <- tryCatch(
-    {
-      # 3.10.0 writes the whole vector and returns nothing; a version that
-      # keeps to the documented return must not have its leftovers ignored.
-      notWritten <- child$write_input(charToRaw(json))
-      is.null(notWritten) || length(notWritten) == 0L
-    },
-    error = function(condition) {
-      FALSE
+  # One call to write_input() hands over only what the pipe takes and returns
+  # the bytes that were not written: on Linux every import above a couple of
+  # megabytes leaves a rest there, while Windows tends to take the whole
+  # vector at once. The write therefore repeats with the rest. A call that
+  # wrote nothing gives a live child a moment to take more; a dead one is
+  # noticed at once, and the wait below reports its exit status.
+  wrote <- TRUE
+  rest <- charToRaw(json)
+  while (length(rest) > 0L && wrote) {
+    left <- tryCatch(
+      child$write_input(rest),
+      error = function(condition) {
+        rest
+      }
+    )
+    left <- if (is.null(left)) raw() else left
+    if (length(left) == length(rest)) {
+      if (child$is_alive()) {
+        Sys.sleep(0.01)
+      } else {
+        wrote <- FALSE
+      }
     }
-  )
+    rest <- left
+  }
   if (!wrote) {
     message("the archive could not be written to 7-Zip.")
   }
@@ -317,7 +331,17 @@ backupReferenceDataset <- function(data, backupPath, password, sevenZip) {
     rlang::abort("7z backup ended with no exit status to read.")
   }
   if (!wrote || status != 0) {
-    reason <- paste0("7z backup failed with exit code: ", status)
+    # A 7-Zip that ends with 0 ended well on what it did get; where the write
+    # stopped early, it is the missing data that failed the backup, and the
+    # exit code of an otherwise sound run says nothing a reader needs.
+    reason <- if (!wrote && status == 0L) {
+      paste0(
+        "7z backup did not hand the whole dataset to 7-Zip, which ended ",
+        "with exit code: 0"
+      )
+    } else {
+      paste0("7z backup failed with exit code: ", status)
+    }
     head <- if (file.exists(backupPath) && !dir.exists(backupPath)) {
       readBin(backupPath, what = "raw", n = 6L)
     } else {
@@ -330,8 +354,8 @@ backupReferenceDataset <- function(data, backupPath, password, sevenZip) {
                   as.integer(c(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C)))) {
       reason <- paste0(
         reason,
-        "; the file at the backup path is not a whole archive, only what the",
-        " dying 7-Zip left there. A backup is an archive that opens with its",
+        "; the file at the backup path is not a whole archive, only what",
+        " 7-Zip left there. A backup is an archive that opens with its",
         " password."
       )
     }

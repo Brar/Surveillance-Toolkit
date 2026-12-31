@@ -617,6 +617,28 @@ test_that("a 7-Zip that ends with an error ends the backup, and says what its
   expect_match(output, "not a whole archive", fixed = TRUE)
 })
 
+test_that("the whole import reaches a 7-Zip that reads as usual, far above
+           what one pipe holds", {
+  local_seven_zip()
+  run_dir <- withr::local_tempdir()
+  archive <- file.path(run_dir, "a.7z")
+  # Far above what a pipe holds: on Linux one write of a few hundred thousand
+  # bytes leaves a rest there, so only the whole import in the stand-in's
+  # file proves the write repeated with what was left. On Windows the single
+  # write takes all, and this test guards the repetition from losing or
+  # repeating bytes of its own.
+  rows <- 57000L
+  withr::local_envvar(NEOIPC_BACKUP_PASSWORD = "a password",
+                      NEOIPC_EDITION_FAKE_BACKUP_ROWS = rows)
+  run <- run_generator(
+    c("--file", file.path(run_dir, "a.json"), "--backup-dataset", archive),
+    timeout = 60)
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  received <- readLines(archive)
+  held <- jsonlite::unserializeJSON(received[[length(received)]])
+  expect_identical(nrow(held$surgeryData), rows)
+})
+
 test_that("the archive opens with every kind of password that reaches 7-Zip as
            typed", {
   sevenZip <- real_seven_zip()

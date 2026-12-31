@@ -2352,16 +2352,15 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
         }
 
         It 'gives <What> to the data child as typed' -ForEach @(
-            if ($IsWindows) {
-                @{ What = 'an answer with a percent sign'; Answer = 'typed%here' }
-                @{ What = 'an answer with a line break'; Answer = "typed`r`nhere" }
-                @{ What = 'an answer that ends in a backslash'; Answer = 'typedhere\' }
-            }
+            @{ What = 'an answer with a percent sign'; Answer = 'typed%here' }
+            @{ What = 'an answer with a line break'; Answer = "typed`r`nhere" }
+            @{ What = 'an answer that ends in a backslash'; Answer = 'typedhere\' }
         ) {
             # The data step now starts 7-Zip without cmd, so these signs, which cmd used
             # to change, end nothing; the assertion here is only that the builder hands
-            # what was typed to the data child unchanged. What 7-Zip makes of them, the
-            # reports' R tests prove against a real one.
+            # what was typed to the data child unchanged, on every platform, as its
+            # sibling test of the plain answer already proves cross-platform. What 7-Zip
+            # makes of them, the reports' R tests prove against a real one.
             $slug = ($What -replace '[^A-Za-z0-9]+', '-').ToLowerInvariant()
             $seenLog = Join-Path $TestDrive "backup-password-seen-$slug.txt"
             ${env:NEOIPC_FAKE_RSCRIPT_BACKUP_LOG} = $seenLog
