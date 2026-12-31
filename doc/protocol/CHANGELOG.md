@@ -25,6 +25,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   catalogue translates them, and in English otherwise. The colophon and the appendix attribute every
   source of the list, now with the List of Recommended Names for bacteria of medical importance (LoRN),
   ECDC's HAI-Net ICU protocol, and BacDive.
+- The protocol is built in Lithuanian, Dutch, Swedish, and Ukrainian as well. Their translations are
+  complete machine drafts that wait for review.
 
 ### Changed
 
@@ -98,6 +100,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The NeoIPC logo on the title page is vector artwork in the brand's exact colours, and the one on the
   collection sheets is the original horizontal logo, where it was a reconstruction from the vertical
   one.
+- In a translation, a word that is wider than its box on a collection sheet or in a figure is divided at
+  the join of the compound, or else by the language's hyphenation patterns. Before, the sheets and figures
+  of a language could not be made until its translator had marked where such a word may divide; a mark
+  still decides where there is one.
 
 ### Removed
 
@@ -153,6 +159,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   ends the example of a pseudonymization list, the "∑" over the totals of the Patient Progress Chart,
   and in German the raised nine of the platelet and leukocyte counts. The build of the PDF stops at a
   character of the text that no font has.
+- A translated protocol prints its glossary terms in its own language, where it had the English ones
+  though they were translated: the funding statement on the title page in every language, the letters of
+  the AWaRe badges in Spanish and Ukrainian, and the resistance terms on four of the data collection
+  sheets in Spanish and French (SARM, and in French ERV).
 
 ## [1.3.0-preview2] - 2026-09-07
 
