@@ -24,6 +24,23 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the build name the review copy as well, and the title page and the PDF's own
   rights statement leave out the licence and the citation.
 
+### Changed
+
+- The backup of the acquired dataset (`-BackupDataset`) now hands the archive to
+  7-Zip without a shell between, so the password and the path reach 7-Zip as
+  typed: a password with a percent sign or a line break, or ending in a
+  backslash, and a path with a percent sign no longer end the build. On
+  Windows, only an embedded quotation mark stays refused, since 7-Zip itself
+  reads it as a quoting character of its own command line. Where 7-Zip stands
+  as a batch file, the earlier refusals hold.
+
+### Fixed
+
+- A failing 7-Zip no longer hangs the data step at the archive until the
+  harness ends the run: the step now waits for 7-Zip and reports its exit
+  code, and where the failed run leaves a file with 7-Zip's signature at the
+  backup path, the message says that it is not a whole archive.
+
 ## [0.4.0-alpha] - 2026-12-30
 
 ### Added
