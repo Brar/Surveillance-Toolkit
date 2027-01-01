@@ -283,10 +283,13 @@ test_that("a filter whose codes resolve to nothing reads as not found", {
   expect_identical(on$cancelled_enrolments, "")
   expect_identical(on$cancelled_solution, "")
   expect_identical(on$problem_details, "")
-  # Such a code prints as it was typed, and nothing in it becomes markup.
+  # Such a code prints as it was typed, and nothing in it becomes markup. The
+  # header's lines are inline expressions, whose value Quarto escapes again
+  # unless it is marked with `I()`.
   typed <- "[DEPT](https://example.org)<b>"
-  on <- validation_cancelled_render(department_filter = typed)
-  expect_identical(on$header_departments, escape_markdown(typed))
+  on <- validation_cancelled_render(department_filter = typed, rules = c(3, 26))
+  expect_identical(on$header_departments, I(escape_markdown(typed)))
+  expect_s3_class(on$rules_text, "AsIs")
   expect_match(on$intro, escape_markdown(typed), fixed = TRUE)
   # A rule that does not exist is refused here, too, where nothing is validated.
   expect_error(

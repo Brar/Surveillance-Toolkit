@@ -35,9 +35,11 @@ support_email_address <- "NeoIPC-Support@charite.de"
 # The header's department line: the codes the render validates, sorted. The
 # header row and its term are one shape in every report's header, so the
 # joined text carries no markup of its own. A code that no department has
-# stands there as it was typed, so each is escaped.
+# stands there as it was typed, so each is escaped. Quarto escapes the value
+# of an inline expression itself, and not every character, unless it is
+# marked with `I()`; escaped twice, a code would show its backslashes.
 header_department_text <- function(departments)
-  paste(escape_markdown(sort(dplyr::pull(departments, "code"))), collapse = ", ")
+  I(paste(escape_markdown(sort(dplyr::pull(departments, "code"))), collapse = ", "))
 
 # A department named the way the report's body names it: its metadata name
 # with its code, each escaped as typed, joined into a sentence the language
@@ -390,5 +392,7 @@ rules_applied_text <- if (length(rules_not_applied) == 0L) {
           character(1))),
       collapse = "; "))
 }
-rules_applied_text <- as.character(rules_applied_text)
+# Escaped above where it has to be, so `I()` keeps Quarto from doing it again
+# in the header's inline expression.
+rules_applied_text <- I(as.character(rules_applied_text))
 ```
