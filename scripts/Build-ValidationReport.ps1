@@ -161,7 +161,7 @@ param(
         @(
             Get-ChildItem -LiteralPath "$PSScriptRoot/../reports/Validation-Report/" -File -Filter 'Validation-Report.*.qmd' |
             Select-Object -ExpandProperty Name |
-            ForEach-Object { if($_ -match 'Validation-Report\.(.+)\.qmd') { $Matches[1] } }) + 'en' |
+            ForEach-Object { if ($_ -match 'Validation-Report\.(.+)\.qmd') { $Matches[1] } }) + 'en' |
             Where-Object { $_ -like "$wordToComplete*" } |
             Sort-Object
     })]
