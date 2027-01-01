@@ -201,14 +201,17 @@ Five settings differ: four deliberate, one inert. Everything else is uniform. Th
 
 **`allow_translation_propagation` — off for the reports and for the app, on for the other components.** Weblate
 copies a translation, whenever it changes, into every string of the project's other components that has the same
-English text in the same language and whose component has this setting on. It decides what a component *receives*,
-not what it gives away. Only the text is compared, never the context (`UnitQuerySet.same()` in
-`weblate/trans/models/unit.py`, read 2026-12-31), so a word that means two things ends with one translation: *Rate*
-and *Any* are labels of a table in a report and choices of a form in the app, and an upload to one of the two
-overwrote the other, finished translations included. So the two components that hold such labels receive nothing.
-Where the setting is on, it helps: the protocol and the DHIS2 metadata share 37 strings, clinical definitions that the
-form repeats as help texts among them, which have to read alike. It works from the next change on and copies nothing
-for strings that stand already. After an upload, compare the other components as well.
+English text and the same context in the same language and whose component has this setting on (`UnitQuerySet.same()` in
+`weblate/trans/models/unit.py`, read 2027-01-01). It decides what a component *receives*, not what it gives away. The
+reports, the protocol, and the infectious-agent list have no contexts, and the app hardly any, so a word that means two
+things there ends with one translation: *Rate* and *Any* are labels of a table in a report and choices of a form in the
+app, and an upload to one of the two overwrote the other, finished translations included. So the two components that hold
+such labels receive nothing. The setting works from the next change on and copies nothing for strings that stand already.
+After an upload, compare the other components as well.
+
+Every string of the DHIS2 metadata and of the glossary has a context, so nothing is copied between them and the other
+components. The protocol and the metadata share clinical definitions, which the form repeats as help texts and which
+have to read alike. Weblate does not keep them alike: compare the two catalogues after a change to either.
 
 **`priority` — 60 glossary, 80 reports, 100 documentation, 120 metadata, 140 infectious-agents.**
 Component priority is meant to order the translation queue across the whole project.
