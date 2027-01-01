@@ -621,7 +621,7 @@ if (is.null(tbl_data) ||
     !("n_own" %in% rlang::names2(tbl_data)) ||
     sum(tbl_data$n_own, na.rm = TRUE) == 0) {
   note <- sR$`tbl-abr-infection-rate`$no_resistant_pathogens_note
-  ast_enabled <- params$includeAntibioticResistanceTestRateTable
+  ast_enabled <- ast_table_prints
   if (ast_enabled && !is.null(sR$`tbl-abr-infection-rate`$no_resistant_pathogens_note_ast_ref))
     note <- paste(note, sR$`tbl-abr-infection-rate`$no_resistant_pathogens_note_ast_ref)
   cat("\n\n::: {.callout-note}\n")

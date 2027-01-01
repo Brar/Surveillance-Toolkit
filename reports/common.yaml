@@ -1065,9 +1065,9 @@ tbl-antibiotic-utilization:
     to more than the days with any antibiotic, which the table of risk and
     protective factors gives.
   # The report prints the *_no_risk_factors_table variants when it leaves the
-  # table of risk and protective factors out, so the note never names a table
-  # the reader does not get; the text is the two notes' own, without the clause
-  # naming that table.
+  # table of risk and protective factors out or its dataset prints no figures,
+  # so the note never names a table the reader does not get; the text is the
+  # two notes' own, without the clause naming that table.
   combination_therapy_note_no_risk_factors_table: >-
     A patient given two substances on one day contributes a day of therapy to
     each, so the substances' and groups' days of therapy can add up to more than
@@ -1085,9 +1085,9 @@ tbl-antibiotic-utilization:
     protective factors gives the days of therapy of each AWaRe category per 100
     patient-days.
   # The report prints this variant when it leaves the table of risk and
-  # protective factors out, so the footnote never names a table the reader does
-  # not get; the text is the footnote's own, without the clause naming that
-  # table.
+  # protective factors out or its dataset prints no figures, so the footnote
+  # never names a table the reader does not get; the text is the footnote's
+  # own, without the clause naming that table.
   # Translators: the placeholder {scale} is the rate's scale, the whole number
   # the use rate is taken per (1000 for the table this string stands on); keep
   # the placeholder as written.
@@ -1510,9 +1510,10 @@ tbl-risk-density-rates:
     category. The table of antibiotic use gives the days of therapy per
     substance and ATC 4th-level group per {scale} patient-days. See {link}.
   # The report prints this variant when it leaves the table of antibiotic use
-  # out, so the footnote never names a table the reader does not get; the text
-  # is the footnote's own, without the sentence naming that table. The sentence
-  # carried the {scale} placeholder, so this variant has none.
+  # out or its dataset prints no figures, so the footnote never names a table
+  # the reader does not get; the text is the footnote's own, without the
+  # sentence naming that table. The sentence carried the {scale} placeholder,
+  # so this variant has none.
   # Translators: the placeholder {rows} lists the AWaRe-category rows this
   # footnote stands on, and {link} is the link to the WHO AWaRe classification;
   # keep both as written. "Not classified" and "Any antibiotic" must read
@@ -1998,9 +1999,9 @@ methods:
     therapy, the sum of individual substance rates can exceed the total
     antibiotic exposure rate shown in the risk and protective factors table.
   # The report prints this variant when it leaves the table of risk and
-  # protective factors out, so the text never names a table the reader does not
-  # get; the text is the stored methods text's own, without the words naming
-  # that table.
+  # protective factors out or its dataset prints no figures, so the text never
+  # names a table the reader does not get; the text is the stored methods
+  # text's own, without the words naming that table.
   antibiotic_utilization_stored_no_risk_factors_table: >-
     Antibiotic utilization is reported per individual substance, the substances
     grouped by their ATC 4th level. The exposure density rate measures

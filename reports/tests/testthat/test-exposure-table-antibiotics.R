@@ -237,6 +237,21 @@ test_that("the Partner days-of-therapy footnote names the table of antibiotic us
                   names_sentence, fixed = TRUE)
 })
 
+# The decision reads a count column of nothing but missing values the same as
+# its zeros: a department that recorded no count either way gets no figures,
+# and the footnote may not name that table. The case above is the same
+# question with recorded zeros.
+test_that("the Partner days-of-therapy footnote names no table whose counts are all missing", {
+  names_sentence <- "The table of antibiotic use gives the days of therapy"
+  no_counts <- exposure_dataset("Partner-Report")
+  no_counts$antibiotic_utilization_table$n_own[] <- NA_real_
+  without <- render_case("Partner-Report", "none", "benchmark_data",
+                         no_counts, "tbl-risk-density-rates",
+                         extras = list(includeAntibioticUtilisationTable = TRUE))
+  expect_no_match(paste(notes_at(without, "stub"), collapse = " "),
+                  names_sentence, fixed = TRUE)
+})
+
 # NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier shape.
 test_that("a dataset of the earlier shape keeps its one heading and its notes", {
   datasets <- list(

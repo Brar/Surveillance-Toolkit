@@ -535,10 +535,10 @@ if (detection_table_printed) {
     # NEC has no row because its infectious agents are recorded only for a
     # secondary BSI; the note beneath the table says so, and its second
     # sentence — where such agents are otherwise given — joins only where
-    # the parameter includes the table it names. The BSI row's missing
+    # that table prints the department's figures. The BSI row's missing
     # share tested carries the note above, on its cell.
     nec_note <- sR$`tbl-infectious-agent-detection-rate`$nec_note
-    if (isTRUE(params$includeSecondaryBsiRateTable))
+    if (isTRUE(secondary_bsi_prints))
       nec_note <- paste(nec_note,
         sR$`tbl-infectious-agent-detection-rate`$nec_note_secondary_bsi)
     tbl <- tbl |>

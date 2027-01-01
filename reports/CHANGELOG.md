@@ -59,6 +59,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   records as a low exposure: the texts comparing a rate with the risk factors
   and protective factors name that table only where its reader gets figures,
   and the comparison gives them the state of a missing figure for every row.
+  The remaining Partner Report texts that name a table no longer name one that
+  prints no department figures either: the running text names the table of
+  device-associated rates only where that table has figures to show, the
+  introductions of the tables of resistant pathogen infections and of
+  antimicrobial susceptibility testing name each other only where the named
+  table prints figures, the second sentence of the NEC note names the table of
+  secondary bloodstream infections only where it prints the department's
+  figures, and the explanation printed where no resistant infectious agent was
+  detected names the testing table only where that table prints figures.
 
 ## [0.4.0-alpha] - 2026-12-30
 

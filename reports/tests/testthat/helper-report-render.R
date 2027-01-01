@@ -296,10 +296,12 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
     # The surgery chunk reads whether its table prints from `_setup.qmd`
     # (the section's prose reads the derived `surgery_prose_names_table`
     # there), as does the chunk on infectious-agent detection, which the
-    # comparison texts name; the harness pulls the same readings so a case
-    # built through it sees the state the render would.
+    # comparison texts name, and the NEC note in it reads whether the table
+    # of secondary bloodstream infections prints; the harness pulls the same
+    # readings so a case built through it sees the state the render would.
     setup_definition(report, "surgery_table_state", src = src)
     setup_definition(report, "detection_table_printed", src = src)
+    setup_definition(report, "secondary_bsi_prints", src = src)
   }
   stem <- if (is.null(table)) label else table
   # The infectious-agent table's state and the antibiotic table's layout now

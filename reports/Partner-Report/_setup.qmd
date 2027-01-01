@@ -1419,30 +1419,19 @@ check_reconciliation_labels(sR)
 
 # ── Conditional cross-reference variables for glue placeholders ────
 # When the target table is disabled, the reference resolves to empty
-# and the text reads naturally without the cross-reference. That of the
-# table on infectious-agent detection, `ref_detection_table`, stands below,
-# where the dataset is read.
-ref_dev_ass_table <- if (params$includeDeviceAssociatedIncidenceDensityTable)
-  " (@tbl-device-associated-incidence-density-rates)" else ""
+# and the text reads naturally without the cross-reference. Those of the
+# tables read with the dataset, `ref_detection_table` and
+# `ref_dev_ass_table`, and the introduction sentences `ast_table_note` and
+# `abr_table_note`, stand below, where the dataset is read: a text may name
+# a table only where the reader gets its figures.
 ref_org_rr_table <- if (params$includeOrganismResistanceRateTable)
   " (@tbl-organism-resistance-rate)" else ""
 
-# Sentences a table introduction adds only when the table it points to is in
-# the report. Each is a whole translated sentence taking the cross-reference as
-# a value, so the prose files write no text inside their inline R code; an
-# empty string leaves the paragraph reading as it does without the table. The
-# sentence is interpolated at the call, where the template is named, and is
-# evaluated only when the table is included.
+# Turns a sentence a table introduction adds into the leading-spaced value
+# the paragraph glues in, or the empty string. The sentences themselves stand
+# below, where the dataset is read.
 table_note <- function(include, sentence)
   if (include) paste0(" ", sentence) else ""
-ast_table_note <- table_note(
-  params$includeAntibioticResistanceTestRateTable,
-  interpolate_translation(sR$`tbl-abr-infection-rate`$ast_table_note,
-                          reference = "@tbl-resistance-test-rate"))
-abr_table_note <- table_note(
-  params$includeResistantPathogenInfectionRateTable,
-  interpolate_translation(sR$`tbl-resistance-test-rate`$abr_table_note,
-                          reference = "@tbl-abr-infection-rate"))
 
 # ── Section visibility flags ─────────────────────────────────────
 # A section heading is shown iff at least one table in that section
@@ -1856,6 +1845,21 @@ risk_table_prints <- own_table_prints(
   count = "days_own")
 antibiotic_table_prints <- own_table_prints(
   params$includeAntibioticUtilisationTable, "antibiotic_utilization_table")
+ast_table_prints <- own_table_prints(
+  params$includeAntibioticResistanceTestRateTable, "resistance_test_rate_table")
+abr_table_prints <- own_table_prints(
+  params$includeResistantPathogenInfectionRateTable, abr_rate_slots)
+# The table of secondary bloodstream infections prints its Followed up share
+# on engine data and stands or falls by that share's own denominator, the
+# total of the primary infections; a table without the share stands or falls
+# by its secondary bloodstream infection count. The NEC note naming the table
+# reads this same answer as the table's chunk.
+secondary_bsi_prints <- local({
+  slot <- benchmark_data$secondary_bsi_rate_table
+  isTRUE(params$includeSecondaryBsiRateTable) && !is.null(slot) &&
+    sum(if ("followup_pooled_own" %in% names(slot)) slot$total_n_own
+        else slot$n_own, na.rm = TRUE) > 0
+})
 # Cross-reference table IDs for metric pairings, injected into the string
 # resources below. These are Quarto cross-references (invariant across
 # languages), not translatable strings, so they live in code rather than in
@@ -1952,6 +1956,26 @@ detection_table_printed <- local({
 ref_detection_table <- if (params$includeInfectiousAgentDetectionRateTable &&
                              detection_table_printed)
   " (@tbl-infectious-agent-detection-rate)" else ""
+ref_dev_ass_table <- if (devass_table_prints)
+  " (@tbl-device-associated-incidence-density-rates)" else ""
+
+# Sentences a table introduction adds only when the table they point to
+# prints figures. Each is a whole translated sentence taking the
+# cross-reference as a value, so the prose files write no text inside their
+# inline R code; an empty string leaves the paragraph reading as it does
+# without the sentence. The sentence is interpolated at the call, where the
+# template is named; the read of the figures stands here, after the dataset,
+# because an introduction may name a table only where the reader gets its
+# figures: a department that has recorded nothing for a table reads the
+# sentence that there are no data in its place.
+ast_table_note <- table_note(
+  ast_table_prints,
+  interpolate_translation(sR$`tbl-abr-infection-rate`$ast_table_note,
+                          reference = "@tbl-resistance-test-rate"))
+abr_table_note <- table_note(
+  abr_table_prints,
+  interpolate_translation(sR$`tbl-resistance-test-rate`$abr_table_note,
+                          reference = "@tbl-abr-infection-rate"))
 agent_per_infection_engine <- ia_engine_table(
   benchmark_data, agent_per_infection_slots)
 

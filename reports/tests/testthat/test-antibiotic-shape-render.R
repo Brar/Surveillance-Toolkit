@@ -937,6 +937,25 @@ test_that("the antibiotic-utilization table names the risk-factor table only whe
   }
 })
 
+# The same decision on a day count of nothing but missing values: the
+# department recorded no day either way, so neither the spanner footnote nor
+# the combination-therapy note may name the table. The case above is the same
+# question with recorded zeros.
+test_that("the antibiotic-utilization table names the risk-factor table no more than a day count of nothing but missing values", {
+  na_days <- function(dataset) {
+    dataset$usage_density_rate_table$days_own[] <- NA_real_
+    dataset
+  }
+  stored <- list(
+    antibiotic_utilization_table = fixture_antibiotic_old_render(),
+    usage_density_rate_table = antibiotic_shape_benchmark()$usage_density_rate_table)
+  for (data in list(antibiotic_shape_benchmark(), stored)) {
+    without <- util_text("Partner-Report", "rate", na_days(data), TRUE)
+    expect_no_match(without$all, "table of risk and protective factors",
+                    fixed = TRUE)
+  }
+})
+
 # The stored methods text names the table of risk and protective factors only
 # where that table prints the department's figures: the reader of the sentence
 # that there are no data gets the variant without the name. The choice is the
