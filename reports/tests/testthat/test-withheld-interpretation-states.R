@@ -50,7 +50,13 @@ with_installed_globals <- function(code) {
 setup_registry <- function(bm) {
   install_render_setup("Partner-Report", "none")
   source(report_path("Partner-Report", "metric-states.R"))
+  # The registry statement reads which tables print, so the render's own
+  # reads stand before it: the parameter on and these benchmark tables with
+  # their figures, which is the state these cases classify.
+  params <<- modifyList(params, list(includeRiskDensityRateTable = TRUE))
   benchmark_data <<- bm
+  setup_definition("Partner-Report", "own_table_prints")
+  setup_definition("Partner-Report", "risk_table_prints")
   setup_definition("Partner-Report", "metric_classify_args")
   setup_definition("Partner-Report", "not_comparable_tables")
   setup_definition("Partner-Report", "metric_registry")

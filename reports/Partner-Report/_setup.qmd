@@ -31,29 +31,6 @@ configure_logging(report = "partner-report")
 # rendered report body; report chunks therefore need no `warning: false` of
 # their own (adding it back would drop the condition before the hook can log it).
 
-# Cross-reference table IDs for metric pairings. These are Quarto
-# cross-references (invariant across languages), not translatable strings,
-# so they live in code rather than in the YAML string resource layer.
-# Paired refs are conditional: when a target table is excluded, the
-# cross-reference resolves to "" so callout text reads naturally.
-.ref_devass <- if (params$includeDeviceAssociatedIncidenceDensityTable)
-  " (@tbl-device-associated-incidence-density-rates)" else ""
-.ref_risk <- if (params$includeRiskDensityRateTable)
-  " (@tbl-risk-density-rates)" else ""
-
-pairing_table_refs <- list(
-  pairing_bsi             = list(paired_ref = .ref_devass),
-  pairing_dev_ass_cvc     = list(paired_ref = .ref_risk),
-  pairing_dev_ass_pvc     = list(paired_ref = .ref_risk),
-  pairing_dev_ass_vs      = list(paired_ref = .ref_risk),
-  pairing_dev_ass_inv     = list(paired_ref = .ref_risk),
-  pairing_dev_ass_niv     = list(paired_ref = .ref_risk),
-  pairing_hap             = list(primary_paired_ref = .ref_devass,
-                                 fallback_paired_ref = .ref_risk),
-  pairing_nec             = list(primary_paired_ref = .ref_risk,
-                                 secondary_paired_ref = .ref_risk)
-)
-
 # Map factual states to coarse clinical categories for pattern matching.
 coarse_state <- function(state) {
   dplyr::recode_values(
@@ -1440,14 +1417,6 @@ list_names <- read_list_names(localeObj)
 # reconciliation without a label is shown by its number, and the log says so.
 check_reconciliation_labels(sR)
 
-# Inject non-translatable table cross-references into pairing definitions
-for (pairing_name in names(pairing_table_refs)) {
-  if (!is.null(sR$outlier[[pairing_name]])) {
-    sR$outlier[[pairing_name]] <- modifyList(
-      sR$outlier[[pairing_name]], pairing_table_refs[[pairing_name]])
-  }
-}
-
 # ── Conditional cross-reference variables for glue placeholders ────
 # When the target table is disabled, the reference resolves to empty
 # and the text reads naturally without the cross-reference. That of the
@@ -1887,6 +1856,43 @@ risk_table_prints <- own_table_prints(
   count = "days_own")
 antibiotic_table_prints <- own_table_prints(
   params$includeAntibioticUtilisationTable, "antibiotic_utilization_table")
+# Cross-reference table IDs for metric pairings, injected into the string
+# resources below. These are Quarto cross-references (invariant across
+# languages), not translatable strings, so they live in code rather than in
+# the YAML string resource layer. Paired refs are conditional: where the
+# report leaves the table out or its dataset prints no figures, the
+# cross-reference resolves to "" so callout text reads naturally. The reads
+# stand here, after the dataset, because a text may name the table only
+# where the reader gets its figures: a department that has recorded nothing
+# for a table reads that there are no data in it, and a callout pointing at
+# the empty table would name a thing the reader cannot see.
+devass_table_prints <-
+  isTRUE(params$includeDeviceAssociatedIncidenceDensityTable) &&
+  any(!is.na(benchmark_data$dev_ass_incidence_density_rate_table$pooled_own))
+.ref_devass <- if (devass_table_prints)
+  " (@tbl-device-associated-incidence-density-rates)" else ""
+.ref_risk <- if (risk_table_prints) " (@tbl-risk-density-rates)" else ""
+
+pairing_table_refs <- list(
+  pairing_bsi             = list(paired_ref = .ref_devass),
+  pairing_dev_ass_cvc     = list(paired_ref = .ref_risk),
+  pairing_dev_ass_pvc     = list(paired_ref = .ref_risk),
+  pairing_dev_ass_vs      = list(paired_ref = .ref_risk),
+  pairing_dev_ass_inv     = list(paired_ref = .ref_risk),
+  pairing_dev_ass_niv     = list(paired_ref = .ref_risk),
+  pairing_hap             = list(primary_paired_ref = .ref_devass,
+                                 fallback_paired_ref = .ref_risk),
+  pairing_nec             = list(primary_paired_ref = .ref_risk,
+                                 secondary_paired_ref = .ref_risk)
+)
+
+# Inject non-translatable table cross-references into pairing definitions
+for (pairing_name in names(pairing_table_refs)) {
+  if (!is.null(sR$outlier[[pairing_name]])) {
+    sR$outlier[[pairing_name]] <- modifyList(
+      sR$outlier[[pairing_name]], pairing_table_refs[[pairing_name]])
+  }
+}
 # The rows of the tables of infectious agents that print, under the label of each
 # table's chunk.
 printed_agent_rows <- function(switched_on, slots) {
@@ -2196,6 +2202,23 @@ metric_registry <- local({
       }
     }
     registry[[tbl_name]] <- states
+  }
+  # Where the table of risk and protective factors prints no figures, its
+  # states are states of a measure the department has not recorded: the
+  # interpretation gets the state of a missing figure for every row and
+  # claims neither a low nor a high exposure. A recorded zero beside printed
+  # figures keeps the state the comparison gives it; this fires table-wide
+  # only, on the question the table's chunk asks.
+  if (!risk_table_prints && !is.null(registry$usage_density_rate_table)) {
+    states <- registry$usage_density_rate_table
+    unrecorded <- factor(rep("na", length(states)),
+                         levels = levels(states), ordered = TRUE)
+    names(unrecorded) <- names(states)
+    attr(unrecorded, "at_zero") <- character(0)
+    attr(unrecorded, "figures") <- list(
+      own = rep(NA_real_, length(states)),
+      upper = rep(NA_real_, length(states)))
+    registry$usage_density_rate_table <- unrecorded
   }
   registry
 })

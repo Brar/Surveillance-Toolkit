@@ -54,7 +54,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the notes beneath the table of risk and protective factors and the table of
   antibiotic use, and the explanation of antibiotic use for a dataset of the
   earlier shape, no longer name the other of those tables where that table
-  prints no department figures.
+  prints no department figures. A Partner Report whose table of risk and
+  protective factors prints no department figures no longer reads the missing
+  records as a low exposure: the texts comparing a rate with the risk factors
+  and protective factors name that table only where its reader gets figures,
+  and the comparison gives them the state of a missing figure for every row.
 
 ## [0.4.0-alpha] - 2026-12-30
 
