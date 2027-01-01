@@ -25,13 +25,16 @@
     through the data generation script instead.
 
 .PARAMETER OutputLocale
-    Language the report renders in, by default English. The localized Quarto file is looked up by the
-    locale's language; a language the report has no source for stops the build before any credential is
+    Language the report renders in, by default English. Spaces at its ends are trimmed, and a value left
+    empty meets the refusal of a list in which no language is left. The localized Quarto file is looked up
+    by the locale's language; a language the report has no source for, or whose texts
+    scripts/Invoke-Localization.ps1 -Update has not written, stops the build before any credential is
     asked for and before either child process runs, the json export included, and the error names the
     languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the source of its
-    language and hands the child processes LC_ALL de_AT.UTF-8, composed from the tag's parts. The json
-    export carries no report text and takes no Quarto file. Tab-completion lists the locales the report
-    ships.
+    language and hands the child processes LC_ALL de_AT.UTF-8, composed from the tag's parts; the source
+    pins its own language's LC_ALL, so the territory reaches the output file's name and the children, not
+    the rendered report. The output file's name carries the tag as typed. The json export carries no
+    report text and takes no Quarto file. Tab-completion lists the locales the report ships.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
@@ -170,7 +173,25 @@ $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
 $currentDir = Get-Location
 $reportDirPath = Resolve-Path -LiteralPath "$PSScriptRoot/../reports/Patient-Data-Report/"
 
-# Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
+# A language the report has no source for is refused here, ahead of the auth
+# that may ask for a user name and a password and of every child process — the
+# json export too, which carries no report text but is still asked for in a
+# language the report does not have. A tag with a territory (de-AT or de_AT)
+# goes on to the source of its language, and its children take the POSIX name
+# Split-NeoIPCLocale composed for it as LC_ALL. The tag is trimmed as the list
+# rule trims, and a value left empty meets the refusal of a list in which no
+# language is left.
+$OutputLocale = $OutputLocale.Trim()
+if (-not $OutputLocale) {
+    Resolve-NeoIPCLocaleList -Locale @($OutputLocale)
+}
+$localeParts = Split-NeoIPCLocale -Locale $OutputLocale
+$quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Patient-Data-Report' -Locale $OutputLocale
+$lcAllForLocale = $localeParts.LcAll
+
+# Resolve OutputDir BEFORE changing directory (it's relative to the caller's
+# CWD) and behind every locale refusal, so a build the language refuses leaves
+# no output folder behind.
 if ($OutputDir) {
     $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
     Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
@@ -179,16 +200,6 @@ if ($OutputDir) {
     $outputDirPath = Join-Path $reportDirPath '_output'
     $outputDirExplicit = $false
 }
-
-# A language the report has no source for is refused here, ahead of the auth
-# that may ask for a user name and a password and of every child process — the
-# json export too, which carries no report text but is still asked for in a
-# language the report does not have. A tag with a territory (de-AT or de_AT)
-# goes on to the source of its language, and its children take the POSIX name
-# Split-NeoIPCLocale composed for it as LC_ALL.
-$localeParts = Split-NeoIPCLocale -Locale $OutputLocale
-$quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Patient-Data-Report' -Locale $OutputLocale
-$lcAllForLocale = $localeParts.LcAll
 
 # After every refusal above, since it may ask for a user name and a password.
 $auth = Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path

@@ -345,6 +345,41 @@ public sealed class PromptChoiceAnswerHost : PSHost {
     # itself, not a hard-coded title a profile edit would move.
     $profilePath = Join-Path $PSScriptRoot '..' '..' '..' '..' 'reports/Reference-Report/_quarto-en.yml'
     $script:QuartoProfileTitle = (Get-Content -LiteralPath $profilePath -Raw | ConvertFrom-Yaml)['title']
+
+    # The builder requires the report's own generated texts in every non-English
+    # language it renders, which scripts/Invoke-Localization.ps1 -Update writes into
+    # content.<language>/_sR.yaml beside the source. This suite renders the report's
+    # translated sources, and the test job has no localization run; where the texts
+    # of a language do not stand, a stand-in goes at that generated path, and the
+    # AfterAll below removes exactly what this block wrote. Where the real files
+    # stand, this writes nothing and they stay untouched through the run.
+    $reportDir = Join-Path $ScriptsDir '..' 'reports' 'Reference-Report'
+    $script:StandInTexts = @()
+    $script:StandInTextDirs = @()
+    $languages = Get-ChildItem -LiteralPath $reportDir -File -Filter 'Reference-Report.*.qmd' |
+        ForEach-Object { ($_.BaseName -split '\.', 3)[1] }
+    foreach ($language in $languages) {
+        $textsDir = Join-Path $reportDir "content.$language"
+        $textsFile = Join-Path $textsDir '_sR.yaml'
+        if (Test-Path -LiteralPath $textsFile) { continue }
+        if (-not (Test-Path -LiteralPath $textsDir)) {
+            New-Item -ItemType Directory -Path $textsDir | Out-Null
+            $script:StandInTextDirs += $textsDir
+        }
+        Set-Content -LiteralPath $textsFile -Value '# Test stand-in for the report texts of this language, written by this suite in place of a run of scripts/Invoke-Localization.ps1.' -Encoding utf8NoBOM
+        $script:StandInTexts += $textsFile
+    }
+}
+
+AfterAll {
+    foreach ($textsFile in $script:StandInTexts) {
+        Remove-Item -LiteralPath $textsFile -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($textsDir in $script:StandInTextDirs) {
+        if ((Test-Path -LiteralPath $textsDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $textsDir -Force).Count -eq 0)) {
+            Remove-Item -LiteralPath $textsDir -Force -Recurse -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # Decided during discovery, so that it can gate -Skip: every build below runs the floor

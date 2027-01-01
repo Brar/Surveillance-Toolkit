@@ -20,6 +20,12 @@
     assertion reads from the directory itself before it judges the refusal. What a
     builder takes as its language list is the other side of the same question: one
     messy -OutputLocales must fold into one canonical tag per report the build renders.
+    The single-language builders besides trim the spaces off their tag and refuse an
+    empty one with the same refusal a list of none gets, and a refused build of any
+    of them must leave no output folder behind. A route that renders takes the
+    report's own generated texts, which scripts/Invoke-Localization.ps1 -Update
+    writes; where the localization has not run, the suite writes a stand-in at that
+    generated path and removes exactly what it wrote when it is done.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/LocaleRefusal.Tests.ps1
@@ -160,6 +166,44 @@ exit 0
         Test-Path -LiteralPath $QuartoLog | Should -BeTrue -Because 'the build must really have reached a render'
         @(Get-Content -LiteralPath $QuartoLog | Where-Object { $_ -like 'render	*' })
     }
+
+    # The builder requires the report's own generated texts in every non-English
+    # language it renders, which scripts/Invoke-Localization.ps1 -Update writes into
+    # content.<language>/_sR.yaml beside the source. This suite runs the builders for
+    # the languages the reports have, and the test job has no localization run; where
+    # the texts of a language do not stand, a stand-in goes at that generated path,
+    # and the AfterAll below removes exactly what this block wrote. Where the real
+    # files stand, this writes nothing and they stay untouched through the run.
+    $script:StandInTexts = @()
+    $script:StandInTextDirs = @()
+    foreach ($baseName in @('Partner-Report', 'Reference-Report', 'Validation-Report',
+        'Partner-Certificate', 'Patient-Data-Report')) {
+        $reportDir = Join-Path $ScriptsDir '..' 'reports' $baseName
+        $languages = Get-ChildItem -LiteralPath $reportDir -File -Filter "$baseName.*.qmd" |
+            ForEach-Object { ($_.BaseName -split '\.', 3)[1] }
+        foreach ($language in $languages) {
+            $textsDir = Join-Path $reportDir "content.$language"
+            $textsFile = Join-Path $textsDir '_sR.yaml'
+            if (Test-Path -LiteralPath $textsFile) { continue }
+            if (-not (Test-Path -LiteralPath $textsDir)) {
+                New-Item -ItemType Directory -Path $textsDir | Out-Null
+                $script:StandInTextDirs += $textsDir
+            }
+            Set-Content -LiteralPath $textsFile -Value '# Test stand-in for the report texts of this language, written by this suite in place of a run of scripts/Invoke-Localization.ps1.' -Encoding utf8NoBOM
+            $script:StandInTexts += $textsFile
+        }
+    }
+}
+
+AfterAll {
+    foreach ($textsFile in $script:StandInTexts) {
+        Remove-Item -LiteralPath $textsFile -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($textsDir in $script:StandInTextDirs) {
+        if ((Test-Path -LiteralPath $textsDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $textsDir -Force).Count -eq 0)) {
+            Remove-Item -LiteralPath $textsDir -Force -Recurse -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 # Decided during discovery, so that it can gate -Skip: the Partner and Reference DataFile
@@ -175,6 +219,7 @@ Describe 'Every builder refuses a language its report does not have, before anyt
         ) $StubsDir $log $null $null
         & $AssertRefusal $result 'Validation-Report'
         Test-Path -LiteralPath $log | Should -BeFalse -Because 'the build must end before its first render'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
     }
 
     It 'Build-PatientDataReport ends before any credential, fetch, import, or render' {
@@ -186,6 +231,7 @@ Describe 'Every builder refuses a language its report does not have, before anyt
         ) $StubsDir $log $null $null
         & $AssertRefusal $result 'Patient-Data-Report'
         Test-Path -LiteralPath $log | Should -BeFalse -Because 'the build must end before its first render'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
     }
 
     It 'Build-PartnerCertificate ends before any credential, fetch, import, or render' {
@@ -201,6 +247,7 @@ Describe 'Every builder refuses a language its report does not have, before anyt
         ) $StubsDir $log $null $null
         & $AssertRefusal $result 'Partner-Certificate'
         Test-Path -LiteralPath $log | Should -BeFalse -Because 'the build must end before its first render'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
     }
 
     It 'Build-PartnerReport ends before its data file is read and before any render' {
@@ -213,6 +260,7 @@ Describe 'Every builder refuses a language its report does not have, before anyt
         ) $StubsDir $log $null $null
         & $AssertRefusal $result 'Partner-Report'
         Test-Path -LiteralPath $log | Should -BeFalse -Because 'the build must end before its first render'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
     }
 
     It 'Build-ReferenceReport ends before its data file is read and before any render' {
@@ -225,6 +273,7 @@ Describe 'Every builder refuses a language its report does not have, before anyt
         ) $StubsDir $log $null $null
         & $AssertRefusal $result 'Reference-Report'
         Test-Path -LiteralPath $log | Should -BeFalse -Because 'the build must end before its first render'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
     }
 }
 
@@ -398,6 +447,103 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 5L),
             Get-ChildItem -File -Filter '*-Build.json').Count |
             Should -Be 0 -Because 'a refused build writes no build report of a success'
         (Test-Path -LiteralPath $log) | Should -BeFalse -Because 'nothing may be rendered'
+    }
+}
+
+Describe 'The single-language builders trim their tag and refuse an empty one' {
+    It 'Build-ValidationReport refuses an empty -OutputLocale with the refusal a list of none gets' {
+        # A binder error about a Locale parameter nobody typed names no language
+        # to the caller; the shared refusal does.
+        $log = Join-Path $TestDrive 'validation-empty-quarto.txt'
+        $out = Join-Path $TestDrive 'validation-empty-out'
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-ValidationReport.ps1') @(
+            '-Combined', '-OutputLocale', '', '-Token', $SyntheticToken, '-OutputDir', $out, '-Confirm:$false'
+        ) $StubsDir $log $null $null
+        $result.Exit | Should -Not -Be 0 -Because (($result.Lines + @('---')) -join ' | ')
+        (@($result.Lines) -join ' ') |
+            Should -Match 'names no language' -Because 'the empty value meets the refusal of a list in which no language is left'
+        Test-Path -LiteralPath $log | Should -BeFalse -Because 'nothing may be rendered'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
+    }
+
+    It 'Build-ValidationReport trims the spaces off the tag and takes the source of its language' {
+        $log = Join-Path $TestDrive 'validation-de-trim-quarto.txt'
+        $out = Join-Path $TestDrive 'validation-de-trim-out'
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-ValidationReport.ps1') @(
+            '-Combined', '-OutputLocale', 'de ', '-Token', $SyntheticToken, '-OutputDir', $out, '-Confirm:$false'
+        ) $StubsDir $log $null $null
+        $result.Exit | Should -Be 0 -Because (($result.Lines + @('---')) -join ' | ')
+        $lines = & $RenderLines $log
+        $lines.Count | Should -BeGreaterThan 0 -Because 'the build must really have reached a render'
+        foreach ($line in $lines) {
+            $line | Should -Match 'Validation-Report\.de\.qmd' -Because 'the trimmed tag goes on to the source of its language'
+        }
+    }
+
+    It 'Build-PatientDataReport refuses an empty -OutputLocale with the refusal a list of none gets' {
+        $log = Join-Path $TestDrive 'patient-empty-quarto.txt'
+        $out = Join-Path $TestDrive 'patient-empty-out'
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-PatientDataReport.ps1') @(
+            '-PatientId', 'PATIENT-1', '-DepartmentCode', 'DEPT_A1', '-OutputLocale', '',
+            '-Token', $SyntheticToken, '-OutputDir', $out, '-Confirm:$false'
+        ) $StubsDir $log $null $null
+        $result.Exit | Should -Not -Be 0 -Because (($result.Lines + @('---')) -join ' | ')
+        (@($result.Lines) -join ' ') |
+            Should -Match 'names no language' -Because 'the empty value meets the refusal of a list in which no language is left'
+        Test-Path -LiteralPath $log | Should -BeFalse -Because 'nothing may be rendered'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
+    }
+
+    It 'Build-PatientDataReport trims the spaces off the tag and takes the source of its language' {
+        $log = Join-Path $TestDrive 'patient-de-trim-quarto.txt'
+        $out = Join-Path $TestDrive 'patient-de-trim-out'
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-PatientDataReport.ps1') @(
+            '-PatientId', 'PATIENT-1', '-DepartmentCode', 'DEPT_A1', '-OutputLocale', 'de ',
+            '-Token', $SyntheticToken, '-OutputDir', $out, '-Confirm:$false'
+        ) $RscriptStubsDir $log (Join-Path $TestDrive 'patient-de-trim-rscript.txt') $null
+        $result.Exit | Should -Be 0 -Because (($result.Lines + @('---')) -join ' | ')
+        $lines = & $RenderLines $log
+        $lines.Count | Should -BeGreaterThan 0 -Because 'the build must really have reached a render'
+        foreach ($line in $lines) {
+            $line | Should -Match 'Patient-Data-Report\.de\.qmd' -Because 'the trimmed tag goes on to the source of its language'
+        }
+    }
+
+    It 'Build-PartnerCertificate refuses an empty -OutputLocale with the refusal a list of none gets' {
+        $log = Join-Path $TestDrive 'certificate-empty-quarto.txt'
+        $out = Join-Path $TestDrive 'certificate-empty-out'
+        $signatureImage = Join-Path $TestDrive 'signature-empty.png'
+        [System.IO.File]::WriteAllBytes($signatureImage, [byte[]](137, 80, 78, 71))
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-PartnerCertificate.ps1') @(
+            '-Signatory', 'A Signatory', '-SignatureImagePath', $signatureImage,
+            '-StartYear', '2025', '-EndYear', '2026', '-NumberOfPatients', '1',
+            '-HospitalName', 'Synthetic Hospital', '-OutputLocale', '',
+            '-Token', $SyntheticToken, '-OutputDir', $out, '-Confirm:$false'
+        ) $StubsDir $log $null $null
+        $result.Exit | Should -Not -Be 0 -Because (($result.Lines + @('---')) -join ' | ')
+        (@($result.Lines) -join ' ') |
+            Should -Match 'names no language' -Because 'the empty value meets the refusal of a list in which no language is left'
+        Test-Path -LiteralPath $log | Should -BeFalse -Because 'nothing may be rendered'
+        Test-Path -LiteralPath $out | Should -BeFalse -Because 'a refused build leaves no output folder behind'
+    }
+
+    It 'Build-PartnerCertificate trims the spaces off the tag and takes the source of its language' {
+        $log = Join-Path $TestDrive 'certificate-de-trim-quarto.txt'
+        $out = Join-Path $TestDrive 'certificate-de-trim-out'
+        $signatureImage = Join-Path $TestDrive 'signature-trim.png'
+        [System.IO.File]::WriteAllBytes($signatureImage, [byte[]](137, 80, 78, 71))
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-PartnerCertificate.ps1') @(
+            '-Signatory', 'A Signatory', '-SignatureImagePath', $signatureImage,
+            '-StartYear', '2025', '-EndYear', '2026', '-NumberOfPatients', '1',
+            '-HospitalName', 'Synthetic Hospital', '-OutputLocale', 'de ',
+            '-Token', $SyntheticToken, '-OutputDir', $out, '-Confirm:$false'
+        ) $RscriptStubsDir $log (Join-Path $TestDrive 'certificate-de-trim-rscript.txt') $null
+        $result.Exit | Should -Be 0 -Because (($result.Lines + @('---')) -join ' | ')
+        $lines = & $RenderLines $log
+        $lines.Count | Should -BeGreaterThan 0 -Because 'the build must really have reached a render'
+        foreach ($line in $lines) {
+            $line | Should -Match 'Partner-Certificate\.de\.qmd' -Because 'the trimmed tag goes on to the source of its language'
+        }
     }
 }
 

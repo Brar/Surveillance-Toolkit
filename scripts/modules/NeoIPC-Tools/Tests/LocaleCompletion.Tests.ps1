@@ -8,10 +8,12 @@
 .DESCRIPTION
     Each report builder completes its locale parameter from the languages its report
     has, so a value a user reaches through completion is one the script takes: the
-    language has a source, and Resolve-NeoIPCLocaleQmd answers with a file instead of
-    refusing. The test extracts each script's ArgumentCompleter from the parsed file,
-    invokes it as the shell does on Tab, and hands every offered value to the same
-    resolver the builder's pre-flight calls.
+    language has a source and the report's generated texts stand, and
+    Resolve-NeoIPCLocaleQmd answers with a file instead of refusing. The test extracts
+    each script's ArgumentCompleter from the parsed file, invokes it as the shell does
+    on Tab, and hands every offered value to the same resolver the builder's
+    pre-flight calls. Where a language's generated texts do not stand, the suite
+    writes a stand-in at their real path and removes it again after the run.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/LocaleCompletion.Tests.ps1
@@ -56,6 +58,44 @@ BeforeAll {
         $completer = $attribute.FindAll({ param($node) $node -is [System.Management.Automation.Language.ScriptBlockAst] }, $true) |
             Select-Object -First 1
         @(& $completer.GetScriptBlock() 'Test-Completer' $ParameterName '' $null @{})
+    }
+
+    # The builder requires the report's own generated texts in every non-English
+    # language it renders, which scripts/Invoke-Localization.ps1 -Update writes into
+    # content.<language>/_sR.yaml beside the source. This suite hands the languages
+    # completion offers to the resolver, and the test job has no localization run;
+    # where the texts of a language do not stand, a stand-in goes at that generated
+    # path, and the AfterAll below removes exactly what this block wrote. Where the
+    # real files stand, this writes nothing and they stay untouched through the run.
+    $script:StandInTexts = @()
+    $script:StandInTextDirs = @()
+    foreach ($reportDirInfo in (Get-ChildItem -LiteralPath $ReportsDir -Directory)) {
+        $reportDir = $reportDirInfo.FullName
+        $baseName = $reportDirInfo.Name
+        $languages = Get-ChildItem -LiteralPath $reportDir -File -Filter "$baseName.*.qmd" |
+            ForEach-Object { ($_.BaseName -split '\.', 3)[1] }
+        foreach ($language in $languages) {
+            $textsDir = Join-Path $reportDir "content.$language"
+            $textsFile = Join-Path $textsDir '_sR.yaml'
+            if (Test-Path -LiteralPath $textsFile) { continue }
+            if (-not (Test-Path -LiteralPath $textsDir)) {
+                New-Item -ItemType Directory -Path $textsDir | Out-Null
+                $script:StandInTextDirs += $textsDir
+            }
+            Set-Content -LiteralPath $textsFile -Value '# Test stand-in for the report texts of this language, written by this suite in place of a run of scripts/Invoke-Localization.ps1.' -Encoding utf8NoBOM
+            $script:StandInTexts += $textsFile
+        }
+    }
+}
+
+AfterAll {
+    foreach ($textsFile in $script:StandInTexts) {
+        Remove-Item -LiteralPath $textsFile -Force -ErrorAction SilentlyContinue
+    }
+    foreach ($textsDir in $script:StandInTextDirs) {
+        if ((Test-Path -LiteralPath $textsDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $textsDir -Force).Count -eq 0)) {
+            Remove-Item -LiteralPath $textsDir -Force -Recurse -ErrorAction SilentlyContinue
+        }
     }
 }
 

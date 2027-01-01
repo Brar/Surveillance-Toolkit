@@ -23,12 +23,15 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 
 .PARAMETER OutputLocales
     Languages the report renders in, by default English; every site renders once per locale. Entries may
-    also arrive comma-joined, are taken case-insensitively, and repeats collapse. The localized
-    Quarto file is looked up by the locale's language; a language the report has no source for stops the
-    build before any credential is asked for, anything is fetched, or anything renders, and the error
-    names the languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the source
-    of its language and hands the children LC_ALL de_AT.UTF-8, composed from the tag's parts.
-    Tab-completion lists the locales the report ships.
+    also arrive comma-joined, are taken case-insensitively with the underscore and the hyphen spelled as
+    one, and repeats collapse. The localized Quarto file is looked up by the locale's language; a language
+    the report has no source for, or whose texts scripts/Invoke-Localization.ps1 -Update has not written,
+    stops the build before any credential is asked for, anything is fetched, or anything renders, and the
+    error names the languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the
+    source of its language and hands the children LC_ALL de_AT.UTF-8, composed from the tag's parts; the
+    source pins its own language's LC_ALL, so the territory reaches the output file's name and the
+    children, not the rendered report. File names carry the tag folded to one lower-cased spelling
+    (de-AT and de_AT both name de_at). Tab-completion lists the locales the report ships.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
@@ -460,13 +463,6 @@ if ($DataFile) {
     $resolvedDataFilePath = Resolve-Path -LiteralPath $absoluteDataFilePath -Relative -RelativeBasePath $reportDirPath
 }
 
-# Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
-$outputDirPath = $null
-if ($OutputDir) {
-    $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
-    Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
-}
-
 # Resolve ValidationExceptionFile BEFORE changing directory (relative to caller's CWD)
 $resolvedValidationExceptionFilePath = $null
 if ($ValidationExceptionFile) {
@@ -495,6 +491,15 @@ foreach ($locale in $OutputLocales) {
         QmdFilePath  = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Report' -Locale $locale
         LcAll        = $oneParts.LcAll
     }
+}
+
+# Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
+# and behind the locale refusals above, so a build the languages refuse leaves no
+# output folder behind.
+$outputDirPath = $null
+if ($OutputDir) {
+    $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
+    Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
 }
 
 # In DataFile mode no DHIS2 auth is needed, but we still scope LC_ALL.

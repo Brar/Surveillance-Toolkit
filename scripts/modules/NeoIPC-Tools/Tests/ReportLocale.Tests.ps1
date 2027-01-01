@@ -6,12 +6,15 @@
     Pester tests for the locale helpers behind a report build's language choice.
 
 .DESCRIPTION
-    Split-NeoIPCLocale splits a locale or language tag at either separator, and
-    Resolve-NeoIPCLocaleQmd takes a report's source for a language from the QMD files
-    the report directory holds: it returns the suffixed source of the asked-for
-    language, and refuses a language the report does not have, naming the languages it
-    has. The fixture reports carry one file per language they have, from a constant the
-    test itself decides.
+    Split-NeoIPCLocale takes a locale or language tag apart and refuses a tag that
+    is more than a language with an optional territory. Resolve-NeoIPCLocaleQmd
+    takes a report's source for a language from the QMD files the report directory
+    holds: it returns the suffixed source of the asked-for language, refuses a
+    language the report does not have naming the languages it has, and refuses a
+    language whose report texts were never generated. Resolve-NeoIPCLocaleList
+    folds a messy request into one canonical tag per report. The fixture reports
+    carry one file per language they have, from a constant the test itself decides,
+    and the generated texts file beside it where the resolve is to go on.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReportLocale.Tests.ps1
@@ -29,7 +32,26 @@ BeforeAll {
     foreach ($name in @('Locale-Report') + ($FixtureLanguages | ForEach-Object { "Locale-Report.$_" })) {
         Set-Content -LiteralPath (Join-Path $FixtureDir "$name.qmd") -Value "---\ntitle: fixture\n---" -Encoding utf8NoBOM
     }
+    # The resolve asks a non-English language for the report's own generated texts,
+    # what scripts/Invoke-Localization.ps1 -Update writes beside the source; this
+    # fixture stands in for that run where its sources stand.
+    foreach ($language in $FixtureLanguages) {
+        $textsDir = Join-Path $FixtureDir "content.$language"
+        New-Item -ItemType Directory -Path $textsDir | Out-Null
+        Set-Content -LiteralPath (Join-Path $textsDir '_sR.yaml') -Value 'strings: {}' -Encoding utf8NoBOM
+    }
     $script:HasText = @($FixtureLanguages + 'en' | Sort-Object)
+    # A second fixture with sources that stand without their texts, for the refusal
+    # of the missing ones; its 'it' carries the generated file to show that the
+    # resolve goes on where the texts stand.
+    $script:TextsFixtureDir = Join-Path $TestDrive 'Locale-Texts-Report'
+    New-Item -ItemType Directory -Path $TextsFixtureDir | Out-Null
+    foreach ($name in @('Locale-Texts-Report', 'Locale-Texts-Report.de', 'Locale-Texts-Report.it')) {
+        Set-Content -LiteralPath (Join-Path $TextsFixtureDir "$name.qmd") -Value "---\ntitle: fixture\n---" -Encoding utf8NoBOM
+    }
+    $itTextsDir = Join-Path $TextsFixtureDir 'content.it'
+    New-Item -ItemType Directory -Path $itTextsDir | Out-Null
+    Set-Content -LiteralPath (Join-Path $itTextsDir '_sR.yaml') -Value 'strings: {}' -Encoding utf8NoBOM
 }
 
 Describe 'Split-NeoIPCLocale takes a tag apart' {
@@ -52,15 +74,20 @@ Describe 'Split-NeoIPCLocale takes a tag apart' {
         $parts.Territory | Should -BeExactly 'AT'
     }
 
-    It 'writes the part behind the first separator in capitals only where it is two letters' {
-        $parts = Split-NeoIPCLocale -Locale 'zh_Hans_CN'
-        $parts.Language | Should -BeExactly 'zh'
-        $parts.Territory | Should -BeExactly 'Hans_CN'
-        $parts = Split-NeoIPCLocale -Locale 'ca_ES@valencia'
-        $parts.Language | Should -BeExactly 'ca'
-        $parts.Territory | Should -BeExactly 'ES@valencia'
-        $parts = Split-NeoIPCLocale -Locale ('de-at' + [char]10)
-        $parts.Territory | Should -BeExactly ('at' + [char]10)
+    It 'takes the three-letter language, which a two-letter rule would refuse' {
+        $parts = Split-NeoIPCLocale -Locale 'fil_PH'
+        $parts.Language | Should -BeExactly 'fil'
+        $parts.Territory | Should -BeExactly 'PH'
+        $parts.LcAll | Should -BeExactly 'fil_PH.UTF-8'
+    }
+
+    It 'refuses a tag that carries more than a language with an optional territory' {
+        # No glibc locale answers to these names; the pass-through that used to
+        # stand here handed them to every child verbatim as LC_ALL.
+        foreach ($tag in 'de-Latn-AT', 'de_AT@euro', 'de_AT.UTF-8', 'zh_Hans_CN', 'ca_ES@valencia') {
+            { Split-NeoIPCLocale -Locale $tag } |
+                Should -Throw -ExpectedMessage '*is not a language with an optional two-letter territory*' -Because "$tag names no locale a child could load"
+        }
     }
 
     It 'keeps the code as it was given' {
@@ -77,16 +104,25 @@ Describe 'Split-NeoIPCLocale takes a tag apart' {
         (Split-NeoIPCLocale -Locale 'de-AT').LcAll | Should -BeExactly 'de_AT.UTF-8'
     }
 
-    It 'composes the LC_ALL name from the tag as it stands where it carries more than a territory' {
-        # The pass-through the builders had stand for these tags: a tag that carries a
-        # script subtag or a modifier composes its name as it stands, with no fallback
-        # to the parts around it.
-        (Split-NeoIPCLocale -Locale 'zh_Hans_CN').LcAll | Should -BeExactly 'zh_Hans_CN.UTF-8'
-        (Split-NeoIPCLocale -Locale 'ca_ES@valencia').LcAll | Should -BeExactly 'ca_ES@valencia.UTF-8'
+    It 'names the tag and the allowed form in the refusal' {
+        # One fixed text for every refused tag, naming what was given and what is
+        # wanted. .NET's $ also matches before a line break at the end, so the rule
+        # anchors at \z: a tag cut off by a line break stands no better than @euro.
+        { Split-NeoIPCLocale -Locale 'de_AT@euro' } |
+            Should -Throw -ExpectedMessage "*Locale 'de_AT@euro' is not a language with an optional two-letter territory*Give a form such as 'de', 'en-GB', or 'de_AT'*"
+        { Split-NeoIPCLocale -Locale ('de-at' + [char]10) } |
+            Should -Throw -ExpectedMessage '*is not a language with an optional two-letter territory*' -Because 'a line break is not a territory'
     }
 }
 
 Describe 'Resolve-NeoIPCLocaleList folds tags and refuses none' {
+    It 'folds the two separator spellings of one tag into one tag' {
+        # One tag, one report, one name, one build-report entry whatever its
+        # spelling — which holds of the separator only once the fold unifies it.
+        Resolve-NeoIPCLocaleList -Locale @('de-AT', 'de_AT') | Should -BeExactly @('de_at')
+        Resolve-NeoIPCLocaleList -Locale @('de-AT') | Should -BeExactly @('de_at')
+    }
+
     It 'keeps the tags an empty entry stands beside' {
         # An empty entry beside a real one names nothing extra: the build renders
         # the languages that are named, as it did before the empty was trimmed.
@@ -177,5 +213,32 @@ Describe 'Resolve-NeoIPCLocaleQmd answers from the report''s own sources' {
         $message | Should -Not -BeNullOrEmpty -Because 'the fixture has no French source'
         $joined = "'$(($script:HasText | Sort-Object) -join "', '")'"
         $message | Should -Match ([regex]::Escape($joined)) -Because 'the refusal to French must name exactly the languages the report has'
+    }
+
+    It 'refuses a language whose report texts were never generated' {
+        # The source file alone renders English under the asked-for language's
+        # name; the generated texts are what make the render speak that language.
+        { Resolve-NeoIPCLocaleQmd -ReportDirPath $TextsFixtureDir -BaseName 'Locale-Texts-Report' -Locale 'de' } |
+            Should -Throw -ExpectedMessage "*Locale-Texts-Report report has no texts in language 'de'*"
+    }
+
+    It 'names the run that writes the texts and what their absence after it means' {
+        # The run writes the file only from its completeness threshold, so the
+        # refusal must hold for both cases: never written, and not yet complete.
+        $message = $null
+        try { Resolve-NeoIPCLocaleQmd -ReportDirPath $TextsFixtureDir -BaseName 'Locale-Texts-Report' -Locale 'de' }
+        catch { $message = $_.Exception.Message }
+        $message | Should -Match 'Invoke-Localization\.ps1 -Update' -Because 'the user is told which run writes the texts'
+        $message | Should -Match 'not complete enough' -Because 'the texts stand only where the translation is complete enough'
+    }
+
+    It 'refuses a territory tag whose language has no texts' {
+        { Resolve-NeoIPCLocaleQmd -ReportDirPath $TextsFixtureDir -BaseName 'Locale-Texts-Report' -Locale 'de_AT' } |
+            Should -Throw '*has no texts in language*'
+    }
+
+    It 'resolves the language of the fixture whose texts stand' {
+        Resolve-NeoIPCLocaleQmd -ReportDirPath $TextsFixtureDir -BaseName 'Locale-Texts-Report' -Locale 'it' |
+            Should -BeExactly (Join-Path $TextsFixtureDir 'Locale-Texts-Report.it.qmd')
     }
 }

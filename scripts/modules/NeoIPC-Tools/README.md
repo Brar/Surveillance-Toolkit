@@ -1105,20 +1105,23 @@ $result.Status   # 'Success' or 'Error'
 ### Locale Handling
 
 ```powershell
-# Split locale code (underscore or hyphen between the parts). LcAll is the POSIX name
-# for the tag's children (language_Territory.UTF-8), null for a bare language.
+# Split locale code. The accepted tag is a two- or three-letter language with an optional
+# two-letter territory, behind an underscore or a hyphen; any other tag is refused. LcAll is
+# the POSIX name for the tag's children (language_Territory.UTF-8), null for a bare language.
 Split-NeoIPCLocale -Locale 'de_AT'
 # @{ Language = 'de'; Territory = 'AT'; Code = 'de_AT'; LcAll = 'de_AT.UTF-8' }
 
-# Resolve localized QMD file. A language the report has no source for is refused,
-# never answered with the English source; the error names the languages the sources make.
+# Resolve localized QMD file. A language the report has no source for is refused, never
+# answered with the English source; the error names the languages the sources make. A language
+# whose texts scripts/Invoke-Localization.ps1 -Update writes do not stand is refused alike.
 Resolve-NeoIPCLocaleQmd -ReportDirPath ./reports/Partner-Report -BaseName 'Partner-Report' -Locale 'de'
 # Returns Partner-Report.de.qmd; -Locale 'de-AT' returns it too, the tag's language deciding
 
-# Read a builder's locale request as one list: split commas, trim, lower-case, drop repeats,
-# so one tag spelled any way, or several joined in one entry, yields one report each;
-# a list in which no language is left is refused, not built into a success of nothing.
-Resolve-NeoIPCLocaleList -Locale @('DE_AT', 'de_at', 'en,de')
+# Read a builder's locale request as one list: split commas, trim, lower-case, spell every tag's
+# separator an underscore, and drop repeats, so one tag spelled any way, or several joined in one
+# entry, yields one report each; a list in which no language is left is refused, not built into a
+# success of nothing.
+Resolve-NeoIPCLocaleList -Locale @('DE_AT', 'de-at', 'en,de')
 # @('de_at', 'en', 'de')
 ```
 

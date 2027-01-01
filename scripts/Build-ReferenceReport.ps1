@@ -48,12 +48,16 @@
 
 .PARAMETER OutputLocales
     Languages the report renders in, by default English; the report renders once per locale and format.
-    Entries may also arrive comma-joined, are taken case-insensitively, and repeats collapse. The localized
-    Quarto file is looked up by the locale's language; a language the report has no source for stops the
-    build before any credential is asked for, anything is fetched, or anything renders, and the error
-    names the languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the source
-    of its language and hands the children LC_ALL de_AT.UTF-8, composed from the tag's parts.
-    Tab-completion lists the locales the report ships.
+    Entries may also arrive comma-joined, are taken case-insensitively with the underscore and the hyphen
+    spelled as one, and repeats collapse. The localized Quarto file is looked up by the locale's language;
+    a language the report has no source for, or whose texts scripts/Invoke-Localization.ps1 -Update has
+    not written, stops the build before any credential is asked for, any folder is created, anything is
+    fetched, or anything renders, and the error names the languages the report has. A tag with a territory
+    subtag (de-AT or de_AT) takes the source of its language and hands the children LC_ALL de_AT.UTF-8,
+    composed from the tag's parts; the source pins its own language's LC_ALL, so the territory reaches the
+    output file's name and the children, not the rendered report. File names carry the tag folded to one
+    lower-cased spelling (de-AT and de_AT both name de_at). Tab-completion lists the locales the report
+    ships.
 
 .PARAMETER Preset
     A named parameter preset from the report's presets.json, seeded over the document's own defaults
@@ -635,6 +639,27 @@ foreach ($privateDir in $privateDirs.GetEnumerator()) {
     }
 }
 
+$OutputLocales = Resolve-NeoIPCLocaleList -Locale $OutputLocales
+
+# Validate the locale inputs against the report's own sources and resolve what
+# each render takes from them, ahead of every folder the build would create, of
+# the auth below that may ask for a user name and a password, and of every
+# render: a language the report has no source for, or whose texts
+# scripts/Invoke-Localization.ps1 -Update has not written, is refused here and
+# leaves no output folder behind. A tag with a territory (de-AT or de_AT) goes
+# on to the source of its language, and its children take the POSIX name
+# Split-NeoIPCLocale composed for it as LC_ALL.
+$localeMeta = [ordered]@{}
+foreach ($oneLocale in $OutputLocales) {
+    $oneParts = Split-NeoIPCLocale -Locale $oneLocale
+    $oneQmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Reference-Report' -Locale $oneLocale
+    $localeMeta[$oneLocale] = @{
+        Language     = $oneParts.Language
+        QmdFileName  = [System.IO.Path]::GetFileName($oneQmdFilePath)
+        LcAll        = $oneParts.LcAll
+    }
+}
+
 # Here and not when their files are written, which is after the import, and the output directory's default
 # too, which no fresh checkout has.
 $folders = [ordered]@{ '-OutputDir' = $outputDirPath } + $privateDirs
@@ -685,25 +710,6 @@ $OutputFormats = $OutputFormats | ForEach-Object { $_ -split ',' } |
     ForEach-Object { $_.Trim().ToLowerInvariant() } |
     Where-Object { $_ } |
     Select-Object -Unique
-
-$OutputLocales = Resolve-NeoIPCLocaleList -Locale $OutputLocales
-
-# Validate the locale inputs against the report's own sources and resolve what
-# each render takes from them, ahead of the auth below that may ask for a user
-# name and a password and of every render: a language the report has no source
-# for is refused here. A tag with a territory (de-AT or de_AT) goes on to the
-# source of its language, and its children take the POSIX name
-# Split-NeoIPCLocale composed for it as LC_ALL.
-$localeMeta = [ordered]@{}
-foreach ($oneLocale in $OutputLocales) {
-    $oneParts = Split-NeoIPCLocale -Locale $oneLocale
-    $oneQmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Reference-Report' -Locale $oneLocale
-    $localeMeta[$oneLocale] = @{
-        Language     = $oneParts.Language
-        QmdFileName  = [System.IO.Path]::GetFileName($oneQmdFilePath)
-        LcAll        = $oneParts.LcAll
-    }
-}
 
 $wantsJson = $OutputFormats -contains 'json'
 $renderFormats = $OutputFormats | Where-Object { $_ -ne 'json' }
