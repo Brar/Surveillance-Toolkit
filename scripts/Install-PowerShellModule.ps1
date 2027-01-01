@@ -61,9 +61,9 @@ function Test-VersionRange {
         if ($parts.Count -ne 2) {
             throw "Version range '$Range' is not one of the forms this script reads: a bare version, or '[lo,hi]', '[lo,hi)', '(lo,hi]', '(lo,hi)'."
         }
-        $lower = [version](Test-FourPartVersion -Text $parts[0].Trim() -Range $Range)
-        $upper = [version](Test-FourPartVersion -Text $parts[1].Trim() -Range $Range)
-        $found = [version](Test-FourPartVersion -Text $Version -Range $Range)
+        $lower = [version](ConvertTo-FourPartVersion -Text $parts[0].Trim() -Range $Range)
+        $upper = [version](ConvertTo-FourPartVersion -Text $parts[1].Trim() -Range $Range)
+        $found = [version](ConvertTo-FourPartVersion -Text $Version -Range $Range)
         if ($open) { $above = $found -gt $lower } else { $above = $found -ge $lower }
         if ($closed) { $below = $found -le $upper } else { $below = $found -lt $upper }
         return ($above -and $below)
@@ -71,11 +71,11 @@ function Test-VersionRange {
     if ($text -match '^[\[\(\]\)]') {
         throw "Version range '$Range' is not NuGet's notation."
     }
-    return ([version](Test-FourPartVersion -Text $Version -Range $Range)) -eq `
-           ([version](Test-FourPartVersion -Text $text -Range $Range))
+    return ([version](ConvertTo-FourPartVersion -Text $Version -Range $Range)) -eq `
+           ([version](ConvertTo-FourPartVersion -Text $text -Range $Range))
 }
 
-function Test-FourPartVersion {
+function ConvertTo-FourPartVersion {
     # A version of one to four parts, zero-padded to four: the gallery reports '6.0' and System.Version
     # reads that as 6.0.-1.-1, which would fail a range that a four-part 6.0.0.0 answers.
     param([string]$Text, [string]$Range)
