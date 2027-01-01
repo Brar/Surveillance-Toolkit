@@ -34,7 +34,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   has no department for, the one department asked for that holds no patient
   record, several codes some of which stand outside the returned records, and
   a department of the report that holds no patient record — each with its own
-  sentence, so none of these reads as a department without a problem.
+  sentence, so none of these reads as a department without a problem. A
+  cancelled stay counts as a record in the department it stands in. A report
+  that reads no record says that it found no patient record instead of
+  claiming that no problem was detected, and the header keeps to what the
+  request asked for even where no records stand.
 
 ## [0.4.0-alpha] - 2026-12-30
 
