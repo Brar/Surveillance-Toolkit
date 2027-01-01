@@ -57,6 +57,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The income groups on a report's title page and in the notes that name them stand in the World Bank's
+  own order — high, upper middle, lower middle, low, then the classes the reports do not know, and last
+  the countries without a class — in every language, where their order followed the alphabet of the group
+  names before. The countries within a group keep that alphabet.
 - The text that Quarto writes itself, such as "Table 1", comes from the reports' own translations in every
   language, where Quarto's own leave some of it in English.
 - The Partner Certificate places the signature, the signatory, and the date by itself in every language, so
