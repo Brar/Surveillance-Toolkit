@@ -34,9 +34,10 @@ support_email_address <- "NeoIPC-Support@charite.de"
 
 # The header's department line: the codes the render validates, sorted. The
 # header row and its term are one shape in every report's header, so the
-# joined text carries no markup of its own.
+# joined text carries no markup of its own. A code that no department has
+# stands there as it was typed, so each is escaped.
 header_department_text <- function(departments)
-  paste(dplyr::pull(departments, "code") |> sort(), collapse = ", ")
+  paste(escape_markdown(sort(dplyr::pull(departments, "code"))), collapse = ", ")
 
 # A department named the way the report's body names it: its metadata name
 # with its code, each escaped as typed, joined into a sentence the language
@@ -291,6 +292,12 @@ problems <- if (is.null(data)) {
     function(path) NULL)
   if (identical(exception$state, "applied"))
     exception$state <- "not_read"
+  # An id that names no rule is refused as validate() refuses it below, which
+  # runs nothing here.
+  unknown_rules <- setdiff(rules, rule_ids)
+  if (length(unknown_rules) > 0L)
+    rlang::abort(sprintf("`rules` names validation rules that do not exist: %s.",
+                         paste(unknown_rules, collapse = ", ")))
   dplyr::tibble(rule_id = integer())
 } else {
   # The state of the validation-exception list, which the header states, as
@@ -338,13 +345,17 @@ exception_usage <- if (exception_state == "applied" &&
                        isTRUE(params$includeUnusedValidationExceptions)) {
   # A cancelled enrolment counts in no report, so a list record that matches
   # only one has nothing to exempt: the usage reads the dataset without the
-  # cancelled enrolments and says of such a record that it matches no
-  # record, the same verdict the render without the cancellations gives.
-  # Nothing else of the report reads this copy.
+  # cancelled enrolments, and without the patients who have no other, and
+  # says of such a record that it matches no record, the same verdict the
+  # render without the cancellations gives. Nothing else of the report reads
+  # this copy.
   usage_data <- data
-  usage_data$enrollments <- dplyr::filter(usage_data$enrollments,
-                                          is.na(.data$status) |
-                                          .data$status != "CANCELLED")
+  cancelled <- usage_data$enrollments$status %in% "CANCELLED"
+  cancelled_only <- setdiff(usage_data$enrollments$patient_key[cancelled],
+                            usage_data$enrollments$patient_key[!cancelled])
+  usage_data$enrollments <- usage_data$enrollments[!cancelled, ]
+  usage_data$patients <- dplyr::filter(
+    usage_data$patients, !(.data$patient_key %in% .env$cancelled_only))
   neoipcr::validation_exception_usage(usage_data, exception$list, problems)
 }
 exception_overview <- if (exception_state == "not_read") {

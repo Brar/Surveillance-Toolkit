@@ -182,7 +182,7 @@ test_that("the one requested code the dataset leaves out holds no record", {
   # reads under the no-record sentence. A department without a record must
   # not read as a department without a problem.
   expect_false(is.null(on$data))
-  expect_match(on$header_departments, "DEPT_C3", fixed = TRUE)
+  expect_match(on$header_departments, "DEPT\\_C3", fixed = TRUE)
   expect_match(
     on$intro,
     as.character(interpolate_translation(
@@ -210,8 +210,8 @@ test_that("the same code asked for twice reads as one department", {
 test_that("several codes some of which stand outside the dataset read unclear", {
   on <- validation_cancelled_render(
     department_filter = c("DEPT_C1", "DEPT_C3"))
-  expect_match(on$header_departments, "DEPT_C1", fixed = TRUE)
-  expect_match(on$header_departments, "DEPT_C3", fixed = TRUE)
+  expect_match(on$header_departments, "DEPT\\_C1", fixed = TRUE)
+  expect_match(on$header_departments, "DEPT\\_C3", fixed = TRUE)
   # The report cannot tell, per code, why the dataset names no record; the
   # sentence for that state names the left-out code as typed. The department
   # the records do name still stands on its own findings beside it. The
@@ -261,8 +261,8 @@ test_that("a mistyped code among good ones names it as typed", {
     as.character(interpolate_translation(
       sR$department_state_unclear, codes = "DEPT\\_NOPE")),
     fixed = TRUE)
-  expect_match(on$header_departments, "DEPT_C1", fixed = TRUE)
-  expect_match(on$header_departments, "DEPT_NOPE", fixed = TRUE)
+  expect_match(on$header_departments, "DEPT\\_C1", fixed = TRUE)
+  expect_match(on$header_departments, "DEPT\\_NOPE", fixed = TRUE)
   expect_match(on$intro, sR$no_problems_detected, fixed = TRUE)
 })
 
@@ -277,12 +277,21 @@ test_that("a filter whose codes resolve to nothing reads as not found", {
     as.character(interpolate_translation(
       sR$department_not_found, codes = "DEPT\\_NOPE")),
     fixed = TRUE)
-  expect_match(on$header_departments, "DEPT_NOPE", fixed = TRUE)
+  expect_match(on$header_departments, "DEPT\\_NOPE", fixed = TRUE)
   expect_no_match(on$intro, sR$no_problems_detected, fixed = TRUE)
   expect_no_match(on$intro, sR$no_patient_record_found, fixed = TRUE)
   expect_identical(on$cancelled_enrolments, "")
   expect_identical(on$cancelled_solution, "")
   expect_identical(on$problem_details, "")
+  # Such a code prints as it was typed, and nothing in it becomes markup.
+  typed <- "[DEPT](https://example.org)<b>"
+  on <- validation_cancelled_render(department_filter = typed)
+  expect_identical(on$header_departments, escape_markdown(typed))
+  expect_match(on$intro, escape_markdown(typed), fixed = TRUE)
+  # A rule that does not exist is refused here, too, where nothing is validated.
+  expect_error(
+    validation_cancelled_render(department_filter = "DEPT_NOPE", rules = c(3, 999)),
+    "rules that do not exist: 999")
 })
 
 test_that("an exception list naming a cancelled stay exempts nothing", {
@@ -423,10 +432,11 @@ test_that("the unused-exception appendix reads the live records alone", {
   path <- file.path(dir, "exceptions.csv")
   write_lf(c(
     "RULE_ID,NEOIPC_PATIENT_ID,DEPARTMENT_CODE,ENROLMENT_DATE,EVENT_TYPE,EVENT_DATE",
-    "26,PAT_C002,DEPT_C1,2024-06-05,,"), path)
-  # The record names PAT_C002's cancelled stay, which exempts nothing in
-  # either trio: the appendix must read it as matching no record with the
-  # cancellations in the dataset as without them.
+    "26,PAT_C002,DEPT_C1,2024-06-05,,",
+    "56,PAT_C002,DEPT_C1,,,"), path)
+  # The records name PAT_C002's cancelled stay, and the patient, who has no
+  # other. They exempt nothing in either trio: the appendix must read them as
+  # matching no record with the cancellations in the dataset as without them.
   off <- validation_cancelled_render(
     validation_exception_file = path, include_unused_exceptions = TRUE,
     corpus = "clean")
