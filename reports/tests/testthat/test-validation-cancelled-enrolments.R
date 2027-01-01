@@ -189,6 +189,8 @@ test_that("the one requested code the dataset leaves out holds no record", {
       sR$department_without_records, departments = "DEPT\\_C3")),
     fixed = TRUE)
   expect_no_match(on$intro, sR$no_problems_detected, fixed = TRUE)
+  # The sentence on the department says it already.
+  expect_no_match(on$intro, sR$no_patient_record_found, fixed = TRUE)
 })
 
 test_that("the same code asked for twice reads as one department", {
@@ -277,6 +279,7 @@ test_that("a filter whose codes resolve to nothing reads as not found", {
     fixed = TRUE)
   expect_match(on$header_departments, "DEPT_NOPE", fixed = TRUE)
   expect_no_match(on$intro, sR$no_problems_detected, fixed = TRUE)
+  expect_no_match(on$intro, sR$no_patient_record_found, fixed = TRUE)
   expect_identical(on$cancelled_enrolments, "")
   expect_identical(on$cancelled_solution, "")
   expect_identical(on$problem_details, "")
@@ -300,12 +303,11 @@ test_that("an exception list naming a cancelled stay exempts nothing", {
   expect_identical(on$problem_details, off$problem_details)
 })
 
-test_that("a render over a department the import excludes reads no claim", {
-  # A department that stands on cancelled records alone is gone from the
-  # import's own department list: the render holds no dataset to speak of,
-  # names the department by code as the platform-side case, and must read
-  # neither the record-bearing claim nor a cancelled list out of what is not
-  # there.
+test_that("a stay whose patient is registered elsewhere is not in the department's own report", {
+  # The only stay of Department C5 is the cancelled one of a patient who is
+  # registered in another department, and the import drops a stay whose
+  # patient it does not read. So the report names C5 as a department without
+  # a record, and prints neither the claim nor a list.
   on <- validation_cancelled_render(department_filter = "DEPT_C5")
   expect_false(is.null(on$data))
   expect_match(on$intro, as.character(interpolate_translation(
@@ -393,6 +395,13 @@ test_that("the header states the asked rules and the given list honestly", {
   plain <- validation_cancelled_render(department_filter = "DEPT_NOPE")
   expect_match(plain$exceptions_entry,
                as.character(sR$header$validation_exceptions), fixed = TRUE)
+  # A list that an administrator switched off was not to be read, which the
+  # header says in every report.
+  switched_off <- validation_cancelled_render(
+    department_filter = "DEPT_NOPE", validation_exception_file = path,
+    apply_validation_exceptions = FALSE)
+  expect_match(switched_off$exceptions_entry,
+               sR$validation_exceptions$switched_off, fixed = TRUE)
   # The subset also holds where a dataset stands: the findings come from the
   # asked rules and the header counts them, not the whole catalogue.
   some <- validation_cancelled_render(

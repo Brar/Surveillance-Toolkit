@@ -256,7 +256,7 @@ header_departments <- dplyr::bind_rows(
 
 # Without a dataset there is nothing to validate and nothing to exempt: the
 # findings are the empty list and the header entry says what it can of the
-# list it was given. Every other state of the list is only asked where a
+# list it was given. Whether the list can be used is only asked where a
 # dataset stands to validate.
 # An empty `rules` value (NULL, or `[]` from the command line) means every
 # rule; a repeated id is applied once, so the header counts it once. An id
@@ -275,9 +275,22 @@ if (length(requested_rules) == 0L) {
       paste(requested_rules, collapse = ", ")))
   rules <- as.integer(requested_rules)
 }
+exception_uploaded_at <- validation_exception_upload_time(
+  params$validationExceptionFileUploadedAt)
+if (length(exception_uploaded_at) == 1L && is.na(exception_uploaded_at))
+  logWarn(logger::skip_formatter(sprintf(
+    "The upload time of the validation exception list, '%s', is not an ISO 8601 date and time with seconds and a zone, so the header leaves it out.",
+    params$validationExceptionFileUploadedAt)))
 problems <- if (is.null(data)) {
-  exception <- list(state = "none", keys = NULL, refusal = NULL)
-  exception_uploaded_at <- NULL
+  # A list that was to be applied is not read here, which the header can call
+  # neither applied nor missing, so it has a state of its own.
+  exception <- validation_exception_state(
+    params$applyValidationExceptions,
+    params$validationExceptionFile,
+    params$validationExceptionFileUploadedAt,
+    function(path) NULL)
+  if (identical(exception$state, "applied"))
+    exception$state <- "not_read"
   dplyr::tibble(rule_id = integer())
 } else {
   # The state of the validation-exception list, which the header states, as
@@ -295,12 +308,6 @@ problems <- if (is.null(data)) {
     })
   if (identical(exception$state, "unusable"))
     logWarn("The validation exception list was not applied: {exception$refusal}")
-  exception_uploaded_at <- validation_exception_upload_time(
-    params$validationExceptionFileUploadedAt)
-  if (length(exception_uploaded_at) == 1L && is.na(exception_uploaded_at))
-    logWarn(logger::skip_formatter(sprintf(
-      "The upload time of the validation exception list, '%s', is not an ISO 8601 date and time with seconds and a zone, so the header leaves it out.",
-      params$validationExceptionFileUploadedAt)))
 
   neoipcr::validate(data, rules = rules, exceptions = exception$keys)
 }
@@ -340,11 +347,8 @@ exception_usage <- if (exception_state == "applied" &&
                                           .data$status != "CANCELLED")
   neoipcr::validation_exception_usage(usage_data, exception$list, problems)
 }
-exception_overview <- if (is.null(data) &&
-                          !is.null(params$validationExceptionFile)) {
-  # A list was given but no record was read: the header can neither say the
-  # list was applied nor that none came, so the entry stands out and the
-  # header says nothing of a list it could not read.
+exception_overview <- if (exception_state == "not_read") {
+  # The header says nothing of a list it could not read.
   character(0)
 } else {
   validation_exception_overview(

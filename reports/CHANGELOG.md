@@ -43,10 +43,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   record, several codes some of which stand outside the returned records, and
   a department of the report that holds no patient record — each with its own
   sentence, so none of these reads as a department without a problem. A
-  cancelled stay counts as a record in the department it stands in. A report
-  that reads no record says that it found no patient record instead of
-  claiming that no problem was detected, and the header keeps to what the
-  request asked for even where no records stand.
+  cancelled stay counts as a record in the department it stands in, in a
+  report that also covers the department in which its patient is registered.
+  A report that reads no record never claims that no problem was detected,
+  and the header keeps to what the request asked for even where no records
+  stand.
 - Every report in another language than English says that its translation is unofficial, whether people or
   artificial intelligence made it, that no expert has reviewed it yet, that the English edition is
   authoritative, and where corrections are welcome. The Reference Report says it in its imprint, and the Partner

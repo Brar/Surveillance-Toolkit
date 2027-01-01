@@ -58,14 +58,15 @@ new_validation_cancelled_mock <- function(
 }
 
 # The Validation Report driven over the cancelled corpus, chunk by chunk as
-# `validation_findings_render()` drives the findings corpus, with five
+# `validation_findings_render()` drives the findings corpus, with six
 # parameters of its own: the department filter the render's parameter would
 # carry, the corpus trio to serve (the report always reads the cancelled
 # enrolments, so the comparison a test wants is between the full trio and
 # the clean one, or against the empty trio with no record at all), a
 # validation-exception file the render's upload parameter would name, the
-# `rules` parameter as a render would carry it, and whether the render asks
-# for the appendix of unused exceptions. Returns the rendered listing, the
+# `rules` parameter as a render would carry it, whether the render asks for
+# the appendix of unused exceptions, and whether the exception list is to be
+# applied, which an administrator can switch off. Returns the rendered listing, the
 # exceptions entry, the problem details, the problems intro (whose region the
 # findings drive reads only for its definitions — its text is read here), the
 # cancelled-enrolments list, the text of the solution section that prints
@@ -77,7 +78,8 @@ validation_cancelled_render <- function(
     corpus = c("full", "clean", "empty"),
     validation_exception_file = NULL,
     rules = NULL,
-    include_unused_exceptions = FALSE) {
+    include_unused_exceptions = FALSE,
+    apply_validation_exceptions = !is.null(validation_exception_file)) {
   # The mock is built before the directory change below, for the reason the
   # findings helper states: the fixture reader resolves its paths by the
   # caller's directory.
@@ -107,7 +109,7 @@ validation_cancelled_render <- function(
                   dhis2Port = NULL, dhis2Path = NULL,
                   dhis2PublicBaseUrl = "https://dhis2.example.org",
                   includeTestData = FALSE,
-                  applyValidationExceptions = !is.null(validation_exception_file),
+                  applyValidationExceptions = apply_validation_exceptions,
                   validationExceptionFile = validation_exception_file,
                   validationExceptionFileUploadedAt = NULL,
                   includeUnusedValidationExceptions = include_unused_exceptions,

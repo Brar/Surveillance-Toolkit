@@ -57,18 +57,19 @@ localized_text_file <- function(name) {
 # in place of the claim that no problem was detected, and where other
 # departments of the same report have records, it comes before the claim
 # or the findings.
-for (department_state_text in c(department_not_found_text,
-                                department_state_unclear_text,
-                                department_no_record_text,
-                                departments_without_records_text))
-  if (department_state_text != "")
-    cat(department_state_text, "", sep = "\n")
+department_state_texts <- c(department_not_found_text,
+                            department_state_unclear_text,
+                            department_no_record_text,
+                            departments_without_records_text)
+department_state_texts <- department_state_texts[department_state_texts != ""]
+for (department_state_text in department_state_texts)
+  cat(department_state_text, "", sep = "\n")
 if (nrow(problems) == 0L && problems_claim_allowed) {
   cat(if (records_exempted) sR$no_problems_detected_exempted else sR$no_problems_detected, "\n")
-} else if (nrow(problems) == 0L) {
-  # No department in scope held a record: the report says what it found
-  # instead of the claim, so a missing record never reads as no problem. The
-  # state sentences above name the departments it could not read.
+} else if (nrow(problems) == 0L && length(department_state_texts) == 0L) {
+  # No department in scope held a record, and none of the sentences above
+  # says so: the report says what it found instead of the claim, so a missing
+  # record never reads as no problem.
   cat(sR$no_patient_record_found, "\n")
 } else if (nrow(problems) > 0L) {
   cat("", "::: {.callout-note}",
