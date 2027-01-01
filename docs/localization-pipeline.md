@@ -327,6 +327,10 @@ Two consequences that are not obvious from the switches:
   takes its order from one of them and its month from another, so a file that lacks a month prints dates in
   two languages. They stand apart from `reports/common.yaml`, whose shared threshold would keep a report's
   dates in English until most of its hundreds of strings are translated, however complete the report's own are.
+- **The profiles that hold a report's title carry `--keep 0`** (`_quarto-en.yml` of every report but the Reference
+  Report). Each holds a few strings, so a single one without a translation can take it below the threshold; Quarto
+  passes over a profile that has no file without a word, and the report prints without a title. The Reference
+  Report's profile keeps the threshold: its builder prints the English title where the profile is missing, and warns.
 
 ### The captions are translated outside this pipeline
 

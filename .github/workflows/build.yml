@@ -317,11 +317,8 @@ jobs:
         # Its own job for the same reason text-hygiene is one: a finding names the catalogue and line
         # rather than being buried in a render log, and it reports without waiting on the toolchain setup.
         #
-        # REPORT-ONLY, deliberately and temporarily. The committed catalogues already carry violations,
-        # and every one of them sits inside a Weblate-owned .po that the ownership gate above forbids
-        # changing here — so a blocking gate today would fail every pull request over defects that can
-        # only be fixed through Weblate. This makes them visible on every run until they are; dropping
-        # -ReportOnly is the whole of the change that makes it blocking.
+        # It refuses: a translation that loses a placeholder loses the number or the name that a report
+        # prints there. A violation in a Weblate-owned catalogue is corrected on Weblate.
         runs-on: ubuntu-26.04
         steps:
             - uses: actions/checkout@v7
@@ -331,12 +328,7 @@ jobs:
 
             - name: Check placeholder integrity between source and translations
               shell: pwsh
-              # -ReportOnly rather than the step's own continue-on-error, and the difference is the point:
-              # continue-on-error swallows EVERY non-zero exit, including the one this script raises when
-              # it matched no files at all. That would be a gate reporting success having inspected
-              # nothing — the failure shape this repository has already been bitten by. The switch waives
-              # the violation count; a run that could not inspect anything still fails.
-              run: ./scripts/Test-PoPlaceholders.ps1 -ReportOnly
+              run: ./scripts/Test-PoPlaceholders.ps1
 
     translated-code:
         # A translation may hold no code, markup, or address that its English does not hold, since a report, the
