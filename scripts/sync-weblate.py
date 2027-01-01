@@ -654,14 +654,16 @@ def checked(result: object, what: str) -> None:
     tool exists to remove -- an operation that quietly did nothing, indistinguishable from one that worked.
 
     Weblate queues these operations and answers at once with the address of a task, which is no result:
-    the state read next is then still the one from before the operation.
+    the state read next is then still the one from before the operation. The task's own result gives the
+    reason of a refusal as {"completion_message": {"text": ...}} instead of a detail.
     """
     if not isinstance(result, dict):
         raise DrainError(f"Weblate refused to {what}: {result or 'no detail given'}")
     if "task_url" in result and "result" not in result:
         raise DrainError(f"Weblate has only queued the request to {what} and has not said whether it did it")
     if not result.get("result", True):
-        detail = result.get("detail") or "no detail given"
+        message = result.get("completion_message") or {}
+        detail = result.get("detail") or message.get("text") or "no detail given"
         raise DrainError(f"Weblate refused to {what}: {detail}")
 
 

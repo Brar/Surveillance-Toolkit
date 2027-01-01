@@ -150,6 +150,12 @@ class TestRefusedOperations:
         with pytest.raises(sync_weblate.DrainError, match="only queued the request to push"):
             sync_weblate.checked(self.QUEUED, "push")
 
+    def test_a_queued_operation_that_failed_raises_with_the_task_s_own_message(self):
+        with pytest.raises(sync_weblate.DrainError, match="it remained locked"):
+            sync_weblate.checked({"result": False, "completion_message": {
+                "level": "error", "text": "Repository operation could not be completed because it remained locked."}},
+                "push")
+
     def test_a_task_that_ends_in_an_error_text_is_a_refusal(self):
         with pytest.raises(sync_weblate.DrainError, match="Repository is locked"):
             sync_weblate.checked("Repository is locked", "push")
