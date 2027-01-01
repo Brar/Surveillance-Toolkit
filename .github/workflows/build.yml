@@ -773,6 +773,13 @@ jobs:
                 sudo apt-get update -qq
                 sudo apt-get install -qq gettext liblocale-gettext-perl libtext-wrapi18n-perl libsyntax-keyword-try-perl libtimedate-perl libyaml-tiny-perl libpod-parser-perl libmodule-build-perl
 
+            - name: Install powershell-yaml
+              # The localization tests read the reports' titles with it, and NeoIPC-Tools the reporting classification,
+              # for the check of its translations and for the protocol build.
+              if: github.ref_type != 'tag' || steps.rel.outputs.product == 'protocol' || steps.rel.outputs.product == 'infectious-agents'
+              shell: pwsh
+              run: Install-Module -Name powershell-yaml -RequiredVersion 0.4.12 -Force -Scope CurrentUser -SkipPublisherCheck
+
             - name: Test that a localization run writes every localized file
               # These tests run po4a, which the job of the other NeoIPC-Tools tests does not install.
               if: github.ref_type != 'tag'
@@ -876,12 +883,6 @@ jobs:
               # it CI msgmerges its checkout and then builds from a merged state that is not what is on main, which
               # hides drift instead of surfacing it. This is what Invoke-Localization.ps1 -Render does.
               run: PERL_UNICODE=SDA PERLLIB=tools/po4a/lib tools/po4a/po4a --verbose --no-update po/infectious_agents.po4a.cfg
-
-            - name: Install powershell-yaml
-              # NeoIPC-Tools reads the reporting classification with it, for the check below and for the protocol build.
-              if: github.ref_type != 'tag' || steps.rel.outputs.product == 'protocol' || steps.rel.outputs.product == 'infectious-agents'
-              shell: pwsh
-              run: Install-Module -Name powershell-yaml -RequiredVersion 0.4.12 -Force -Scope CurrentUser -SkipPublisherCheck
 
             - name: Check that the classification's translations change only its labels
               # A localized classification may differ from the canonical one only in the labels the catalogue offers:
