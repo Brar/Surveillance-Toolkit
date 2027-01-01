@@ -383,8 +383,9 @@ in `po/` holds one of them. A new one is corrected **on Weblate**, because the c
   text. `asciidoc-text` catches them.
 - **Merge-conflict text in a translation**, which po4a and `msgcat` leave where they join two catalogues, such as
   `#-#-#-#-#  NeoIPC-Core-Protocol.de.adoc:169 (type Block title)  #-#-#-#-#`.
-- **A dropped Markdown link or inline R span.** The report then lacks the link, or the number or the name that the
-  span computes. `scripts/Test-PoPlaceholders.ps1` refuses it.
+- **A dropped inline R span.** The report then lacks the number or the name that the span computes.
+  `scripts/Test-PoPlaceholders.ps1` refuses it.
+- **A dropped Markdown link.** `md-link` reports it on Weblate, and nothing in the repository refuses it.
 
 ## What stays in the repository's own gate
 
