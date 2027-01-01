@@ -378,9 +378,13 @@ test_that("the blood-culture note marks the reference's Tested cell on the
 
 test_that("the NEC note points at the secondary-BSI table when the
            parameter includes it", {
+  # The dataset carries that table with figures, which the note's sentence
+  # asks for beside the parameter: see the case below of one that withholds
+  # the table whole.
   gt_tbl <- render_case("Reference-Report", "all", "reference_data", list(
     infectious_agent_detection_rate_per_inf_type_table =
-      fixture_detection_ref()),
+      fixture_detection_ref(),
+    secondary_bsi_rate_table = withheld_base()$ref$secondary_bsi_rate_table),
     label = "tbl-infectious-agent-detection-rate",
     extras = list(includeSecondaryBsiRateTable = TRUE))
 
@@ -391,6 +395,30 @@ test_that("the NEC note points at the secondary-BSI table when the
   # The note promises what that table holds — the follow-up per primary
   # infection type — not agent findings, which it gives nowhere.
   expect_match(src, "How often a pneumonia, NEC, or SSI was followed by a secondary bloodstream infection",
+               fixed = TRUE)
+})
+
+test_that("the NEC note names the secondary-BSI table only where it prints figures", {
+  # The dataset withholds that table whole, on the engine's own marks: the
+  # report gives the reader a sentence in its place, and the note may not
+  # send them to a table without figures.
+  gt_tbl <- render_case("Reference-Report", "all", "reference_data",
+                        withheld_marked_reference(
+                          withheld_base(),
+                          list(list(table = "secondary_bsi_rate_table"))),
+                        label = "tbl-infectious-agent-detection-rate",
+                        extras = list(includeSecondaryBsiRateTable = TRUE))
+  src <- paste(unlist(gt_tbl$`_source_notes`), collapse = "\n")
+  expect_match(src, "NEC has no row", fixed = TRUE)
+  expect_no_match(src, "given in the table of secondary bloodstream infections",
+                  fixed = TRUE)
+  # The same base with nothing withheld keeps the sentence.
+  gt_tbl <- render_case("Reference-Report", "all", "reference_data",
+                        withheld_marked_reference(withheld_base(), list()),
+                        label = "tbl-infectious-agent-detection-rate",
+                        extras = list(includeSecondaryBsiRateTable = TRUE))
+  src <- paste(unlist(gt_tbl$`_source_notes`), collapse = "\n")
+  expect_match(src, "given in the table of secondary bloodstream infections",
                fixed = TRUE)
 })
 

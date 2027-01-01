@@ -1393,3 +1393,31 @@ test_that("the Reference antibiotic methods text follows the reference dataset's
                  "shown in the risk and protective factors table", fixed = TRUE)
   })())
 })
+
+# The stored text's sentence naming the table of risk and protective factors
+# belongs to the dataset that withholds that table whole: the report gives a
+# sentence in its place, and the methods text may not name it. The mark is
+# the engine's own `withhold_cells()`, as in the withheld fixtures.
+test_that("the Reference antibiotic methods text names the risk table only where it prints figures", {
+  local((function() {
+    leaked <- c("antibiotic_rate_engine", "antibiotic_methods", "reference_data",
+                "params")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    params <<- modifyList(params, list(includeRiskDensityRateTable = TRUE))
+    reference_data <<- neoipcr::withhold_cells(
+      antibiotic_shape_reference_stored(), "usage_density_rate_table")
+    setup_definition("Reference-Report", "antibiotic_rate_engine")
+    setup_definition("Reference-Report", "antibiotic_methods")
+    expect_false(antibiotic_rate_engine)
+    expect_match(collapse_ws(antibiotic_methods), "substance-days", fixed = TRUE)
+    expect_no_match(collapse_ws(antibiotic_methods),
+                    "risk and protective factors table", fixed = TRUE)
+    # The same stored dataset with nothing withheld names the table.
+    reference_data <<- antibiotic_shape_reference_stored()
+    setup_definition("Reference-Report", "antibiotic_rate_engine")
+    setup_definition("Reference-Report", "antibiotic_methods")
+    expect_match(collapse_ws(antibiotic_methods),
+                 "shown in the risk and protective factors table", fixed = TRUE)
+  })())
+})

@@ -404,9 +404,12 @@ if (iad_engine && "tested_pooled" %in% names(tbl_data)) {
         placement = "right")
 
   # The second sentence of the NEC note — where such agents are otherwise
-  # given — joins only where the parameter includes the table it names.
+  # given — joins only where the report shows the table it names with
+  # figures: a dataset that withholds that table whole leaves the reader a
+  # sentence in its place.
   nec_note <- sR$`tbl-infectious-agent-detection-rate`$nec_note
-  if (isTRUE(params$includeSecondaryBsiRateTable))
+  if (table_prints_figures(params$includeSecondaryBsiRateTable, reference_data,
+                           "secondary_bsi_rate_table"))
     nec_note <- paste(nec_note,
       sR$`tbl-infectious-agent-detection-rate`$nec_note_secondary_bsi)
   gt_tbl <- gt_tbl |>
