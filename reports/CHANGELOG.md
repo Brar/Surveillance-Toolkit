@@ -62,6 +62,20 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   stands alone at the end of a page.
 - A report whose title, author, or keywords are translated only in part keeps its title: what lacks a translation
   prints in English.
+- In the PDFs of the Partner Report and the Reference Report, the head of a column no longer breaks inside a
+  word, as "Ge-poolt" and "ε-ντεροκολίτιδα" did. The widths of the columns were set for the English heads. A
+  column now takes the room for the longest word of its head from the others, in any language, and a table
+  whose heads fit stays as it was. "AWaRe" never divides, and a Greek word leaves at least 3 letters on each
+  line.
+- In the same PDFs, a head over several columns keeps its words whole, too, as "Operations per patient operated
+  on" in the English Reference Report, which divided as "op-erated".
+- In the same PDFs, an interval without an upper limit that is wider than its column ends a line at its dash,
+  and not inside its last word, as "(50,0–of-fen)" did.
+- In the same PDFs, no landscape page holds the last one or two lines of a table's notes alone any more, as in
+  the Greek and the Italian Reference Report. The page before takes them, and its foot stays in place.
+- In the same PDFs, the table of the records that the validation rules flagged divides between two rules where
+  it would leave more than half a page empty otherwise, as in the German Partner Report. Its head stands above
+  both parts.
 
 ## [0.4.0-alpha] - 2026-12-30
 
