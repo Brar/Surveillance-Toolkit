@@ -2,7 +2,7 @@ project:
   output-dir: _output
 profile:
   group:
-    - [en, de, el, es, et, it]
+    - [en, de, el, es, et, fr, it, lt, nl, sv, uk]
 date-meta: now
 alwaysTrue: true
 echo: false
@@ -20,7 +20,10 @@ filters:
   - "../filters/split-gt-footnote-block.lua"
   - "../filters/hang-gt-stub-indent.lua"
   - "../filters/fix-gt-group-heading-width.lua"
-  # Behind Quarto's own filters, which write the page breaks that it changes.
+  # Behind Quarto's own filters, which look for the start of a table to give it
+  # its caption and write the page breaks that the second one changes.
+  - path: "../filters/room-for-heads.lua"
+    at: post-quarto
   - path: "../filters/keep-tables-whole.lua"
     at: post-quarto
   - "../filters/date-meta-now.lua"

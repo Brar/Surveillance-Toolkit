@@ -127,9 +127,11 @@ get_string_resources <- function(x) {
   glossary_terms <- names(sR)
 
   # Layer 1: common (overrides glossary), with the strings of dates and the
-  # header in a file of their own, which a language can complete by itself
+  # header, and those of the notice on the translation, in files of their own,
+  # which a language can complete by themselves
   sR <- modifyList(sR, yaml::read_yaml("../common.yaml", handlers = handlers))
   sR <- modifyList(sR, yaml::read_yaml("../common-basics.yaml", handlers = handlers))
+  sR <- modifyList(sR, yaml::read_yaml("../translation-notice.yaml", handlers = handlers))
 
   # Layer 2: report-specific (overrides common)
   sR <- modifyList(sR, yaml::read_yaml("content/_sR.yaml", handlers = handlers))
@@ -140,7 +142,8 @@ get_string_resources <- function(x) {
             if (!is.null(localeObj$territory))
               paste0(localeObj$language, "_", localeObj$territory))
   for (layer in c("../../glossary.%s.yaml", "../common.%s.yaml",
-                  "../common-basics.%s.yaml", "content.%s/_sR.yaml")) {
+                  "../common-basics.%s.yaml", "../translation-notice.%s.yaml",
+                  "content.%s/_sR.yaml")) {
     for (yaml_path in sprintf(layer, tags)) {
       if (file.exists(yaml_path)) sR <- modifyList(
         sR,
@@ -1435,6 +1438,19 @@ escape_markdown <- function(x)
 format_integer <- function(x, big_mark = sR$digit_group_separator)
   dplyr::if_else(x < 10000, format(as.integer(x), big.mark = ""), format(as.integer(x), big.mark = big_mark))
 
+#' The names of countries in the report's language, in its alphabetical order
+#'
+#' A country without an entry in `countryNames` of `common.yaml` keeps the name
+#' that DHIS2 gives its organisation unit.
+#' @param names The countries' names in DHIS2, in English
+#' @param sR String resources
+#' @return The names, sorted by the collation of the session, which each
+#'   report's setup sets to its language
+country_names <- function(names, sR) {
+  translated <- unlist(sR$countryNames)[gsub("\\s+", "", names)]
+  sort(dplyr::coalesce(unname(translated), names))
+}
+
 #' Format countries grouped by World Bank class
 #' @param countries Tibble with displayName and optionally wb_class_name
 #' @param include_wb_class Whether to include WB class ("no", "pseudo", "full")
@@ -1447,7 +1463,6 @@ format_countries <- function(countries) {
   # Group by WB class and format
   if("wb_class" %in% rlang::names2(countries)) {
     formatted <- countries |>
-      dplyr::arrange(.data$wb_class, .data$name) |>
       dplyr::mutate(
         wb_class_label = dplyr::if_else(
           is.na(.data$wb_class) | !nzchar(trimws(.data$wb_class)),
@@ -1461,15 +1476,7 @@ format_countries <- function(countries) {
       ) |>
       dplyr::group_by(.data$wb_class_label) |>
       dplyr::summarise(
-        # Fall back to the raw org-unit name when a country has no
-        # `countryNames` entry, so an unlisted country shows its own name
-        # rather than "NA". Curated/localised names can still be added to
-        # `common.yaml` `countryNames`; this only guards the gaps.
-        country_list = paste(
-          dplyr::coalesce(
-            unname((sR$countryNames |> unlist())[gsub("\\s+", "", .data$name)]),
-            .data$name),
-          collapse = "*, *"),
+        country_list = paste(country_names(.data$name, sR), collapse = "*, *"),
         .groups = "drop")|>
       dplyr::mutate(
         formatted = paste0(.data$wb_class_label, ": *", .data$country_list, "*")
@@ -1477,10 +1484,7 @@ format_countries <- function(countries) {
       dplyr::pull("formatted") |>
       paste(collapse = "; ")
   } else {
-    formatted <- countries |>
-      dplyr::arrange(.data$name) |>
-      dplyr::pull("name") |>
-      paste(collapse = ", ")
+    formatted <- paste(country_names(countries$name, sR), collapse = ", ")
   }
 
   return(formatted)
@@ -1523,15 +1527,15 @@ title_with_range <- function(title, terms, sR) {
   paste0(title, ": ", paste(terms, collapse = sR$headerList$and))
 }
 
-#' The title that a report has in a language
+#' The Quarto profile that a report has in a language
 #'
-#' A report's title stands in its Quarto profile of the language alone. A
-#' language whose translation is not begun has no profile, and its report
-#' prints in English, the title included.
+#' A report's title, and the subject that some have, stand in its profile of
+#' the language alone. A language whose translation is not begun has no profile,
+#' and its report prints in English, these texts included.
 #' @param language The language's code, as in the name of the profile's file
 #' @param dir The report's folder
-#' @return The title as one string
-profile_title <- function(language, dir = ".") {
+#' @return The profile's entries as a list
+language_profile <- function(language, dir = ".") {
   profiles <- file.path(dir, sprintf("_quarto-%s.yml", c(language, "en")))
   profiles <- profiles[file.exists(profiles)]
   if (length(profiles) == 0L) {
@@ -1539,7 +1543,52 @@ profile_title <- function(language, dir = ".") {
       "the report has no Quarto profile of its language and none in English",
       class = "neoipc_report_profile_missing")
   }
-  yaml::read_yaml(profiles[[1L]])$title
+  yaml::read_yaml(profiles[[1L]])
+}
+
+#' The title that a report has in a language
+#'
+#' @inheritParams language_profile
+#' @return The title as one string
+profile_title <- function(language, dir = ".") {
+  language_profile(language, dir)$title
+}
+
+#' Add entries to a knitted document's front matter
+#'
+#' @param text The knitted text, whose front matter, where it has one, has none
+#'   of the entries
+#' @param entries The entries, a named list
+#' @return The text, as one string, with the entries in its front matter
+with_front_matter <- function(text, entries) {
+  text <- paste(text, collapse = "\n")
+  entries <- trimws(yaml::as.yaml(entries), "right")
+  if (!startsWith(text, "---\n")) {
+    return(paste0("---\n", entries, "\n---\n\n", text))
+  }
+  paste0("---\n", entries, substring(text, 4L))
+}
+
+#' A hook of knitr that changes the knitted document as a whole
+#'
+#' knitr applies its hook `document` to every text that a chunk knits by itself,
+#' such as the report's localized texts, as well. Those stay as they are.
+#' @param change A function that takes the document's text and returns it changed
+#' @return The hook
+whole_document_hook <- function(change) {
+  function(text) {
+    if (isTRUE(knitr::opts_knit$get("child"))) text else change(text)
+  }
+}
+
+#' A text for the properties of a PDF
+#'
+#' Pandoc writes a dash there as hyphens, which only a page's text turns into a
+#' dash again.
+#' @param text The text, in Markdown
+#' @return The text with each dash as it stands
+pdf_property_text <- function(text) {
+  gsub("([\u2013\u2014])", "`\\1`{=latex}", text)
 }
 
 #' Give a knitted document its title
@@ -1550,23 +1599,15 @@ profile_title <- function(language, dir = ".") {
 #' @param latex Whether the text becomes a PDF by way of LaTeX
 #' @return The text, as one string, with the title in its front matter
 with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
-  text <- paste(text, collapse = "\n")
   titles <- list(title = title)
   if (latex) {
     # The cover's title stands in Noto Sans, which has no sign for a range that
     # is open on one side; the text's own font has both.
     titles$title <- gsub("([\u2264\u2265])", "`{\\\\rmfamily \\1}`{=latex}",
                          title)
-    # The PDF's own title. Pandoc writes a dash there as two hyphens, which
-    # only a page's text turns into a dash again.
-    titles[["title-meta"]] <- gsub("\u2013", "`\u2013`{=latex}", title,
-                                   fixed = TRUE)
+    titles[["title-meta"]] <- pdf_property_text(title)
   }
-  titles <- trimws(yaml::as.yaml(titles), "right")
-  if (!startsWith(text, "---\n")) {
-    return(paste0("---\n", titles, "\n---\n\n", text))
-  }
-  paste0("---\n", titles, substring(text, 4L))
+  with_front_matter(text, titles)
 }
 
 #' The date as day, month name and four-digit year
@@ -1574,7 +1615,8 @@ with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
 #' No report prints the locale's `%x`, whose two-digit year and ambiguous
 #' day-or-month order a reader cannot resolve. The order of the parts and
 #' the month names are string resources, so each language sets its own form
-#' through Weblate; English reads "2 December 2026".
+#' through Weblate; English reads "2 December 2026". The first day of a month
+#' has a form of its own, `first_day_of_month`, which French writes "1er".
 #'
 #' Where a language writes the day with a full stop, as German does in
 #' "2. Dezember 2026", a no-break space follows it. With an ordinary space, a
@@ -1591,7 +1633,8 @@ format_date_named <- function(d, sR) {
     if (is.na(d[i])) return(NA_character_)
     date <- as.character(interpolate_translation(
       sR$date_format,
-      day = as.character(parts$mday[i]),
+      day = if (parts$mday[i] == 1L) sR$first_day_of_month
+            else as.character(parts$mday[i]),
       month = sR$months[[months[parts$mon[i] + 1L]]],
       year = as.character(parts$year[i] + 1900L)))
     sub("^([0-9]+[.]) ", "\\1\u00a0", date)
@@ -1807,6 +1850,26 @@ validation_rule_urls <- function(rule_ids, sR, ref = report_sources_ref()) {
          paste0("https://github.com/NeoIPC/Surveillance-Toolkit/blob/", ref,
                 "/docs/validation-rules.md#rule-", rule_ids),
          NA_character_)
+}
+
+#' Let a table divide above rows of its own in the PDF
+#'
+#' A table that fits on a page stands on one. Where that would leave more than
+#' half of the page before it empty, it divides between two of its groups of
+#' rows, and a table without groups moves as a whole. This is for one whose rows
+#' stand each for itself: reports/filters/keep-tables-whole.lua finds the word
+#' that it puts into a cell of a row, and the table may divide above that row by
+#' the same rule. LaTeX prints nothing for the word.
+#' @param gt_tbl The table
+#' @param column The name of a column whose cells take the word
+#' @param rows The numbers of the rows
+#' @return The table, as it is in every format but the PDF
+let_divide_above <- function(gt_tbl, column, rows) {
+  if (!knitr::is_latex_output() || length(rows) == 0L) return(gt_tbl)
+  gt::text_transform(
+    gt_tbl,
+    locations = gt::cells_body(columns = tidyselect::all_of(column), rows = rows),
+    fn = function(text) paste0(text, "\\neoipcapart{}"))
 }
 
 #' Link cells of a table without giving them the colour of a link
@@ -2025,6 +2088,8 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
       locations = list(
         gt::cells_body(rows = which(tbl_data$total)[1]),
         gt::cells_stub(rows = which(tbl_data$total)[1]))) |>
+    # Two rules stay together at the least, and the totals with the last one.
+    let_divide_above("records", seq_len(nrow(rules))[-(1:2)]) |>
     gt::tab_source_note(strings$rule_footnote)
 
   # What a dataset's counts say follows the release that built it, so each

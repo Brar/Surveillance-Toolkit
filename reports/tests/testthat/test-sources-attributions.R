@@ -40,9 +40,9 @@ all_places <- list(
 # not the language — what the run shows is what the chunk makes of the language,
 # not a translation. `places` and `release` are what the report's setup hands the
 # chunk; `places = NULL` leaves them out. `strings` changes the string resources,
-# as a translation does, and `translated` says of which names, "antibiotic_groups"
-# or "infectious_agents", the report prints translated ones. Names the chunk
-# leaves behind are removed again, as `render_case` does.
+# as a translation does, and `translated` says of which names, "antibiotic_groups",
+# "antibiotics", or "infectious_agents", the report prints translated ones. Names
+# the chunk leaves behind are removed again, as `render_case` does.
 run_section_chunk <- function(report = "Reference-Report", language = "en",
                               places = all_places, release = "9.9.9-test",
                               from = report_path(report), strings = identity,
@@ -56,6 +56,7 @@ run_section_chunk <- function(report = "Reference-Report", language = "en",
   assign("sR", strings(sR), envir = globalenv())
   names_translated <<- c(
     antibiotic_groups = "antibiotic_groups" %in% translated,
+    antibiotics = "antibiotics" %in% translated,
     infectious_agents = "infectious_agents" %in% translated)
   if (!is.null(places)) assign("source_places", places, envir = globalenv())
   assign("infectious_agents_release", release, envir = globalenv())
@@ -107,11 +108,38 @@ test_that("each report's closing section prints every source the directory names
       expect_false(is.na(block),
                    label = paste0(report, ": source `", s$id, "` prints by name"))
       fields <- c("url", "licence", "licence_url", "terms", "note", "disclaimer",
-                  "copyright_label", "copyright_url", "citation")
+                  "copyright_url", "citation")
       for (field in intersect(fields, names(s))) {
         expect_match(block, s[[field]], fixed = TRUE,
                      info = paste(report, s$id, field))
       }
+    }
+  }
+})
+
+test_that("what the report says of a source in its own words prints in its language", {
+  english <- run_section_chunk()
+  other <- run_section_chunk(language = "de", strings = \(strings) {
+    for (part in c("remarks", "termsPage")) {
+      strings$sourcesAttributions[[part]] <- lapply(
+        strings$sourcesAttributions[[part]], \(text) paste("\u00dc", text))
+    }
+    strings
+  })
+  # Every entry with a page of its terms has the text of the link to it.
+  expect_setequal(
+    names(section_strings$termsPage),
+    names(Filter(\(s) !is.null(s$copyright_url), sources_directory)))
+  for (part in c("remarks", "termsPage")) {
+    for (id in names(section_strings[[part]])) {
+      name <- sources_directory[[id]]$name
+      text <- section_strings[[part]][[id]]
+      line <- if (part == "remarks") text else
+        paste0("[", text, "](", sources_directory[[id]]$copyright_url, ")")
+      expect_match(section_block(english, name), paste0("\n  - ", line),
+                   fixed = TRUE, info = id)
+      expect_match(section_block(other, name), paste("\u00dc", text),
+                   fixed = TRUE, info = id)
     }
   }
 })
@@ -335,7 +363,7 @@ test_that("the entry of the ATC/DDD index speaks of a translation where a group'
   section <- section_block(
     run_section_chunk(language = "de", translated = "antibiotic_groups"), atc$name)
   # It stands beneath the terms, of whose material the names are none.
-  expect_match(section, paste0(trimws(atc$terms), "\n  - ", note), fixed = TRUE)
+  expect_match(section, paste0(section_strings$remarks$atc, "\n  - ", note), fixed = TRUE)
   expect_no_match(run_section_chunk(), note, fixed = TRUE)
   expect_no_match(run_section_chunk(language = "de", translated = "infectious_agents"),
                   note, fixed = TRUE)
@@ -343,13 +371,69 @@ test_that("the entry of the ATC/DDD index speaks of a translation where a group'
   # translation, or without a name in an older dataset, prints none.
   source(report_path("common", "list-names.R"), local = TRUE)
   names <- list(antibiotics = c(J01DH = "Carbapeneme", J01DH02 = "Meropenem-Trihydrat"))
-  prints <- function(codes) antibiotic_groups_translated(
+  prints <- function(codes) antibiotic_names_translated(
     data.frame(row_id = codes), names)
-  expect_true(prints(c("J01CF", "J01DH", "J01DH02")))
-  expect_false(prints(c("J01CF", "J01DH02", NA)))
-  expect_false(prints(character(0)))
-  expect_false(antibiotic_groups_translated(NULL, names))
-  expect_false(antibiotic_groups_translated(data.frame(row_id = "J01DH"), list()))
+  told <- function(groups, substances) {
+    c(antibiotic_groups = groups, antibiotics = substances)
+  }
+  expect_identical(prints(c("J01CF", "J01DH", "J01DH02")), told(TRUE, TRUE))
+  expect_identical(prints(c("J01CF", "J01DH02", NA)), told(FALSE, TRUE))
+  expect_identical(prints(c("J01CF", "J01DH")), told(TRUE, FALSE))
+  expect_identical(prints(character(0)), told(FALSE, FALSE))
+  expect_identical(antibiotic_names_translated(NULL, names), told(FALSE, FALSE))
+  expect_identical(
+    antibiotic_names_translated(data.frame(row_id = "J01DH"), list()),
+    told(FALSE, FALSE))
+})
+
+test_that("the AWaRe entry has WHO's statement where the report prints the classification in a translation", {
+  english <- yaml::read_yaml(
+    report_path("translation-notice.yaml"))$translationNotice$whoDisclaimer
+  # WHO's words, which no edit may change.
+  expect_identical(english, paste(
+    "This translation was not created by the World Health Organization (WHO).",
+    "WHO is not responsible for the content or accuracy of this translation. The",
+    "original English edition shall be the binding and authentic edition."))
+  german <- "Diese Übersetzung wurde nicht von der WHO erstellt."
+  in_german <- function(strings) {
+    strings$translationNotice$whoDisclaimer <- german
+    strings
+  }
+  aware <- function(...) section_block(
+    run_section_chunk(language = "de", ...), sources_directory$aware$name)
+  only <- function(table) list(aware = table)
+  use <- "tbl-antibiotic-utilization"
+  risk <- "tbl-risk-density-rates"
+  # The English words, and the report's language beneath them.
+  expect_match(
+    aware(places = only(use), translated = "antibiotics", strings = in_german),
+    paste0("\n  - ", english, "\n  - ", german, "\n"), fixed = TRUE)
+  # Once where the language has no translation of them.
+  once <- aware(places = only(use), translated = "antibiotics")
+  expect_length(gregexpr(english, once, fixed = TRUE)[[1L]], 1L)
+  expect_match(once, english, fixed = TRUE)
+  # The categories, too, in the table of risk factors or beneath the table of
+  # antibiotic use, also where no substance in it has a translated name.
+  spanish <- function(strings) {
+    strings$watch <- "Precaución"
+    in_german(strings)
+  }
+  for (table in c(risk, use)) {
+    expect_match(aware(places = only(table), strings = spanish),
+                 paste0("\n  - ", english, "\n  - ", german, "\n"), fixed = TRUE,
+                 info = table)
+  }
+  # Nothing where the report prints the classification in English: a language that
+  # keeps the categories' names, and a substance's name in a table that is not there.
+  for (section in list(
+    aware(places = only(risk), strings = in_german),
+    aware(places = only(use), strings = in_german),
+    aware(places = only(c(risk, use)), strings = in_german),
+    aware(places = only(risk), translated = "antibiotics", strings = in_german),
+    aware(places = only(use), translated = "antibiotic_groups", strings = in_german))) {
+    expect_no_match(section, english, fixed = TRUE)
+    expect_no_match(section, german, fixed = TRUE)
+  }
 })
 
 # ── Where a report uses a source ─────────────────────────────────

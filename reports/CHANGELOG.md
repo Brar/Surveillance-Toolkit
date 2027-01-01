@@ -15,6 +15,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- All five reports come in German, Greek, Spanish, Estonian, French, Italian, Lithuanian, Dutch, Swedish,
+  and Ukrainian. Nearly all of these translations are by machine, and no expert has reviewed any language in
+  full yet, so check them before you give out a report in one of these languages.
+- The reports name each country of the NeoIPC Surveillance in their own language, and list the countries in
+  the alphabetical order of that language.
+- What the reports say of their sources' terms in "Sources and Attributions" is translated. The names,
+  citations, and licences of the sources stay as the sources give them.
+- A printed date can give the first day of a month a form of its own, as French does in "1er mars 2027".
 - The Reference Report can be built as a review copy, for readers who see it
   before it is published (`Build-ReferenceReport.ps1 -ReviewCopy`). The head of
   every page of the PDF says so, with the day of the build, that the figures are
@@ -23,9 +31,23 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `-ReviewCopyNote` gives one. The report's title and the names of all files of
   the build name the review copy as well, and the title page and the PDF's own
   rights statement leave out the licence and the citation.
+- Every report in another language than English says that its translation is unofficial, whether people or
+  artificial intelligence made it, that no expert has reviewed it yet, that the English edition is
+  authoritative, and where corrections are welcome. The Reference Report says it in its imprint, and the Partner
+  Report, the Validation Report, and the Patient Data Report at their end. A short form stands in the
+  description of every PDF, where the Partner Certificate alone has it. A report that prints WHO's AWaRe
+  classification in a translation has WHO's statement on translations beside its source.
 
 ### Changed
 
+- The text that Quarto writes itself, such as "Table 1", comes from the reports' own translations in every
+  language, where Quarto's own leave some of it in English.
+- The Partner Certificate places the signature, the signatory, and the date by itself in every language, so
+  the string resource `signature_offset` is gone. The signatory's line wraps where it is long.
+- The Patient Data Report has a title of its own: the browser's tab and the file's properties show it, where
+  the tab showed the file's name.
+- The localized section files of the Validation Report are no longer committed for German, as they are for no
+  other language: `scripts/Invoke-Localization.ps1 -Update` writes them all.
 - The Reference Report's "Sources and Attributions" section lists WHO's AWaRe
   classification under the table of exposure densities wherever that table's
   methods text prints, even where the table withholds whole: the explanation
@@ -45,6 +67,31 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- `Build-PartnerCertificate.ps1 -OutputLocale` prints the certificate's heading in the language asked for, and
+  no longer in English, and so do the author and the keywords in the file's properties.
+- The Partner Certificate is hyphenated by the rules of its language, and no longer by those of English.
+- The Patient Data Report prints "N/A", in its own language, where a record holds no value, and no longer "NA".
+- Straight quotation marks that a report's code writes come out as Dutch, French, Turkish, Hebrew, Afrikaans,
+  and Nepali write them.
+- In the Validation Report's PDF, no heading of a patient, a stay, or an event stands alone at the end of a page.
+- In the Patient Data Report's PDF, no page holds the head of a table without a row beneath it, and no heading
+  stands alone at the end of a page.
+- A report whose title, author, or keywords are translated only in part keeps its title: what lacks a translation
+  prints in English.
+- In the PDFs of the Partner Report and the Reference Report, the head of a column no longer breaks inside a
+  word, as "Ge-poolt" and "ε-ντεροκολίτιδα" did. The widths of the columns were set for the English heads. A
+  column now takes the room for the longest word of its head from the others, in any language, and a table
+  whose heads fit stays as it was. "AWaRe" never divides, and a Greek word leaves at least 3 letters on each
+  line.
+- In the same PDFs, a head over several columns keeps its words whole, too, as "Operations per patient operated
+  on" in the English Reference Report, which divided as "op-erated".
+- In the same PDFs, an interval without an upper limit that is wider than its column ends a line at its dash,
+  and not inside its last word, as "(50,0–of-fen)" did.
+- In the same PDFs, no landscape page holds the last one or two lines of a table's notes alone any more, as in
+  the Greek and the Italian Reference Report. The page before takes them, and its foot stays in place.
+- In the same PDFs, the table of the records that the validation rules flagged divides between two rules where
+  it would leave more than half a page empty otherwise, as in the German Partner Report. Its head stands above
+  both parts.
 - A note beneath a table of the Reference Report no longer refers to another
   table the report does not show or whose figures its dataset withholds whole:
   the note on NEC in the table of infectious agent detection rates no longer
