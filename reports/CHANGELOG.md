@@ -15,6 +15,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- All five reports come in German, Greek, Spanish, Estonian, French, Italian, Lithuanian, Dutch, Swedish,
+  and Ukrainian. Nearly all of these translations are by machine, and no expert has reviewed any language in
+  full yet, so check them before you give out a report in one of these languages.
+- The reports name each country of the NeoIPC Surveillance in their own language, and list the countries in
+  the alphabetical order of that language.
+- What the reports say of their sources' terms in "Sources and Attributions" is translated. The names,
+  citations, and licences of the sources stay as the sources give them.
+- A printed date can give the first day of a month a form of its own, as French does in "1er mars 2027".
 - The Reference Report can be built as a review copy, for readers who see it
   before it is published (`Build-ReferenceReport.ps1 -ReviewCopy`). The head of
   every page of the PDF says so, with the day of the build, that the figures are
@@ -39,6 +47,37 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   that reads no record says that it found no patient record instead of
   claiming that no problem was detected, and the header keeps to what the
   request asked for even where no records stand.
+- Every report in another language than English says that its translation is unofficial, whether people or
+  artificial intelligence made it, that no expert has reviewed it yet, that the English edition is
+  authoritative, and where corrections are welcome. The Reference Report says it in its imprint, and the Partner
+  Report, the Validation Report, and the Patient Data Report at their end. A short form stands in the
+  description of every PDF, where the Partner Certificate alone has it. A report that prints WHO's AWaRe
+  classification in a translation has WHO's statement on translations beside its source.
+
+### Changed
+
+- The text that Quarto writes itself, such as "Table 1", comes from the reports' own translations in every
+  language, where Quarto's own leave some of it in English.
+- The Partner Certificate places the signature, the signatory, and the date by itself in every language, so
+  the string resource `signature_offset` is gone. The signatory's line wraps where it is long.
+- The Patient Data Report has a title of its own: the browser's tab and the file's properties show it, where
+  the tab showed the file's name.
+- The localized section files of the Validation Report are no longer committed for German, as they are for no
+  other language: `scripts/Invoke-Localization.ps1 -Update` writes them all.
+
+### Fixed
+
+- `Build-PartnerCertificate.ps1 -OutputLocale` prints the certificate's heading in the language asked for, and
+  no longer in English, and so do the author and the keywords in the file's properties.
+- The Partner Certificate is hyphenated by the rules of its language, and no longer by those of English.
+- The Patient Data Report prints "N/A", in its own language, where a record holds no value, and no longer "NA".
+- Straight quotation marks that a report's code writes come out as Dutch, French, Turkish, Hebrew, Afrikaans,
+  and Nepali write them.
+- In the Validation Report's PDF, no heading of a patient, a stay, or an event stands alone at the end of a page.
+- In the Patient Data Report's PDF, no page holds the head of a table without a row beneath it, and no heading
+  stands alone at the end of a page.
+- A report whose title, author, or keywords are translated only in part keeps its title: what lacks a translation
+  prints in English.
 
 ## [0.4.0-alpha] - 2026-12-30
 
