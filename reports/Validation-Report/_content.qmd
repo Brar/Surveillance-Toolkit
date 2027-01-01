@@ -122,8 +122,8 @@ if (!is.null(data) && "status" %in% names(data$enrollments)) {
         dplyr::select("patient_key", "patient_id", "trackedEntity"),
       dplyr::join_by("patient_key")) |>
     dplyr::left_join(cancelled_event_dates, dplyr::join_by("enrollment_key")) |>
-    dplyr::arrange(.data$department_orgunit, .data$admission_date,
-                   .data$enrolledAt, .data$enrollment)
+    dplyr::arrange(.data$department_name, .data$department_orgunit,
+                   .data$admission_date, .data$enrolledAt, .data$enrollment)
 }
 
 if (!is.null(cancelled_enrolment_rows) && nrow(cancelled_enrolment_rows) > 0L) {

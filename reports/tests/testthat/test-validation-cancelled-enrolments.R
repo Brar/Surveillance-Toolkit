@@ -360,6 +360,12 @@ test_that("two departments of one short name keep their own groups", {
   expect_equal(length(c011), 1L)
   expect_true(c011 > c6_head)
   expect_true(all(c002 < c6_head))
+  # The departments follow each other by name, and the two of one name by
+  # their identifier.
+  expect_identical(
+    grep("^Department C", lines, value = TRUE),
+    c("Department C1 (DEPT\\_C1)", "Department C1 (DEPT\\_C6)",
+      "Department C4", "Department C5"))
   # Where only one of the two is in the report, nothing is ambiguous and the
   # name stands plain.
   c6_only <- validation_cancelled_render(department_filter = "DEPT_C6")
