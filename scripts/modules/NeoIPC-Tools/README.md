@@ -1112,10 +1112,17 @@ Split-NeoIPCLocale -Locale 'de_AT'
 # @{ Language = 'de'; Territory = 'AT'; Code = 'de_AT'; LcAll = 'de_AT.UTF-8' }
 
 # Resolve localized QMD file. A language the report has no source for is refused, never
-# answered with the English source; the error names the languages the sources make. A language
-# whose texts scripts/Invoke-Localization.ps1 -Update writes do not stand is refused alike.
+# answered with the English source; the error names the languages the report builds in and,
+# where sources still lack their texts, the run that writes them. A language whose texts
+# scripts/Invoke-Localization.ps1 -Update writes do not stand is refused alike.
 Resolve-NeoIPCLocaleQmd -ReportDirPath ./reports/Partner-Report -BaseName 'Partner-Report' -Locale 'de'
 # Returns Partner-Report.de.qmd; -Locale 'de-AT' returns it too, the tag's language deciding
+
+# The languages a report builds in: English while its unsuffixed source stands, and every
+# further language whose source and generated texts both stand. The builders' tab-completion
+# offers these and the refusal above refuses every other language to them.
+Get-NeoIPCReportLanguages -ReportDirPath ./reports/Partner-Report -BaseName 'Partner-Report'
+# @('de', 'en', ...) — on a checkout without any localization run, @('en')
 
 # Read a builder's locale request as one list: split commas, trim, lower-case, spell every tag's
 # separator an underscore, and drop repeats, so one tag spelled any way, or several joined in one
@@ -1331,7 +1338,7 @@ runs `msgfmt -c` (via WSL on Windows) when gettext is available.
 | PAT | `Read-DHIS2PersonalAccessToken`, `Remove-DHIS2PersonalAccessToken`, `Clear-DHIS2PersonalAccessTokens` |
 | User | `Read-UserInfo`, `Update-NeoIPCUserRoleAssignment` |
 | Environment | `Use-ScopedEnvironment` |
-| Quarto | `Resolve-NeoIPCReportHostname`, `Invoke-WithNeoIPCAuth`, `Invoke-QuartoRender`, `Invoke-Rscript`, `Build-QmdParamPairs`, `Format-QmdParamValue`, `Write-NeoIPCBuildReport`, `New-NeoIPCBuildStep`, `Complete-NeoIPCBuildStep`, `Get-NeoIPCParameterSnapshot`, `Get-NeoIPCRenderLogLevel`, `Test-NeoIPCRenderAnnouncement`, `Test-NeoIPCRenderWarningHead`, `Test-QuartoInstallation`, `Split-NeoIPCLocale`, `Resolve-NeoIPCLocaleQmd`, `Resolve-NeoIPCLocaleList`, `Resolve-NeoIPCReportFolder`, `Initialize-NeoIPCReportFolder` |
+| Quarto | `Resolve-NeoIPCReportHostname`, `Invoke-WithNeoIPCAuth`, `Invoke-QuartoRender`, `Invoke-Rscript`, `Build-QmdParamPairs`, `Format-QmdParamValue`, `Write-NeoIPCBuildReport`, `New-NeoIPCBuildStep`, `Complete-NeoIPCBuildStep`, `Get-NeoIPCParameterSnapshot`, `Get-NeoIPCRenderLogLevel`, `Test-NeoIPCRenderAnnouncement`, `Test-NeoIPCRenderWarningHead`, `Test-QuartoInstallation`, `Split-NeoIPCLocale`, `Resolve-NeoIPCLocaleQmd`, `Resolve-NeoIPCLocaleList`, `Get-NeoIPCReportLanguages`, `Resolve-NeoIPCReportFolder`, `Initialize-NeoIPCReportFolder` |
 | InfectiousAgents | `Find-NextFreeInfectiousAgentId`, `Add-NeoIPCInfectiousAgentUid`, `Get-NeoIPCInfectiousAgentCodeSet`, `Export-NeoIPCInfectiousAgentCodeSet`, `Build-NeoIPCInfectiousAgentList`, `Build-NeoIPCReportingGroupDefinition` |
 | Metadata pipeline | `ConvertFrom-NeoIPCMetadataJson`, `ConvertTo-NeoIPCMetadataJson`, `Compare-NeoIPCMetadata`, `Test-NeoIPCMetadataRoundTrip`, `Merge-NeoIPCMetadataJson`, `Select-NeoIPCMetadataClosure`, `Test-NeoIPCMetadataExpression`, `Update-NeoIPCMetadata`, `New-NeoIPCMetadataPackage`, `Export-NeoIPCMetadataTranslation`, `Import-NeoIPCMetadataTranslation`, `Update-NeoIPCMetadataDirectory` |
 | Metadata deployment | `Deploy-NeoIPCMetadata`, `Import-NeoIPCMetadata`, `Test-NeoIPCMetadataImport`, `Test-NeoIPCProgramRuleActionServed` |

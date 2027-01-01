@@ -56,8 +56,8 @@
     subtag (de-AT or de_AT) takes the source of its language and hands the children LC_ALL de_AT.UTF-8,
     composed from the tag's parts; the source pins its own language's LC_ALL, so the territory reaches the
     output file's name and the children, not the rendered report. File names carry the tag folded to one
-    lower-cased spelling (de-AT and de_AT both name de_at). Tab-completion lists the locales the report
-    ships.
+    lower-cased spelling (de-AT and de_AT both name de_at). Tab-completion lists the languages the report
+    builds in.
 
 .PARAMETER Preset
     A named parameter preset from the report's presets.json, seeded over the document's own defaults
@@ -300,10 +300,8 @@ param(
     [string[]]$OutputFormats = @('pdf'),
     [ArgumentCompleter({
         param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-        @(
-            Get-ChildItem -LiteralPath "$PSScriptRoot/../reports/Reference-Report/" -File -Filter 'Reference-Report.*.qmd' |
-            Select-Object -ExpandProperty Name |
-            ForEach-Object { if ($_ -match 'Reference-Report\.(.+)\.qmd') { $Matches[1] } }) + 'en' |
+        Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
+        Get-NeoIPCReportLanguages -ReportDirPath (Join-Path $PSScriptRoot '..' 'reports' 'Reference-Report') -BaseName 'Reference-Report' |
             Where-Object { $_ -like "$wordToComplete*" } |
             Sort-Object
     })]

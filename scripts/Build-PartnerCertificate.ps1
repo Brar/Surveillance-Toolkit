@@ -52,7 +52,7 @@
     A tag with a territory subtag (de-AT or de_AT) takes the source of its language and hands the render
     child LC_ALL de_AT.UTF-8, composed from the tag's parts; the source pins its own language's LC_ALL, so
     the territory reaches the output file's name and the children, not the rendered certificate. The
-    output file's name carries the tag as typed. Tab-completion lists the locales the report ships.
+    output file's name carries the tag as typed. Tab-completion lists the languages the report builds in.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the environment
@@ -148,10 +148,8 @@ param(
     [string]$HospitalName,
     [ArgumentCompleter({
         param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-        @(
-            Get-ChildItem -LiteralPath "$PSScriptRoot/../reports/Partner-Certificate/" -File -Filter 'Partner-Certificate.*.qmd' |
-            Select-Object -ExpandProperty Name |
-            ForEach-Object { if($_ -match 'Partner-Certificate\.(.+)\.qmd') { $Matches[1] } }) + 'en' |
+        Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
+        Get-NeoIPCReportLanguages -ReportDirPath (Join-Path $PSScriptRoot '..' 'reports' 'Partner-Certificate') -BaseName 'Partner-Certificate' |
             Where-Object { $_ -like "$wordToComplete*" } |
             Sort-Object
      })]

@@ -34,7 +34,7 @@
     language and hands the child processes LC_ALL de_AT.UTF-8, composed from the tag's parts; the source
     pins its own language's LC_ALL, so the territory reaches the output file's name and the children, not
     the rendered report. The output file's name carries the tag as typed. The json export carries no
-    report text and takes no Quarto file. Tab-completion lists the locales the report ships.
+    report text and takes no Quarto file. Tab-completion lists the languages the report builds in.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
@@ -125,10 +125,8 @@ param(
 
     [ArgumentCompleter({
         param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-        @(
-            Get-ChildItem -LiteralPath "$PSScriptRoot/../reports/Patient-Data-Report/" -File -Filter 'Patient-Data-Report.*.qmd' |
-            Select-Object -ExpandProperty Name |
-            ForEach-Object { if($_ -match 'Patient-Data-Report\.(.+)\.qmd') { $Matches[1] } }) + 'en' |
+        Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
+        Get-NeoIPCReportLanguages -ReportDirPath (Join-Path $PSScriptRoot '..' 'reports' 'Patient-Data-Report') -BaseName 'Patient-Data-Report' |
             Where-Object { $_ -like "$wordToComplete*" } |
             Sort-Object
     })]

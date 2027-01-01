@@ -189,7 +189,7 @@ Describe 'Resolve-NeoIPCLocaleQmd answers from the report''s own sources' {
             Should -Throw '*language ''zz''*'
     }
 
-    It 'names the languages the report has, which are the ones its sources make' {
+    It 'names the languages the report has, which are the ones it builds in' {
         # The expected list is the fixture's own constant, so this pins how the function
         # reads languages off the file names instead of re-running that split in the test.
         $message = $null
@@ -240,5 +240,38 @@ Describe 'Resolve-NeoIPCLocaleQmd answers from the report''s own sources' {
     It 'resolves the language of the fixture whose texts stand' {
         Resolve-NeoIPCLocaleQmd -ReportDirPath $TextsFixtureDir -BaseName 'Locale-Texts-Report' -Locale 'it' |
             Should -BeExactly (Join-Path $TextsFixtureDir 'Locale-Texts-Report.it.qmd')
+    }
+
+    It 'names the run that writes the texts when it refuses a language with no source' {
+        # A reader of the short list on a fresh checkout must not take it for the
+        # whole truth: the fixture's sources stand in a language whose texts are
+        # missing, and the refusal points at the run that writes them.
+        $message = $null
+        try { Resolve-NeoIPCLocaleQmd -ReportDirPath $TextsFixtureDir -BaseName 'Locale-Texts-Report' -Locale 'zz' }
+        catch { $message = $_.Exception.Message }
+        $message | Should -Match 'Languages the report has' -Because 'the refusal still names the buildable languages'
+        $message | Should -Match 'Invoke-Localization\.ps1 -Update' -Because 'a sourceless refusal still names the run that writes the missing texts'
+    }
+}
+
+Describe 'Get-NeoIPCReportLanguages names the languages a report builds in' {
+    It 'takes every language whose source and texts both stand' {
+        Get-NeoIPCReportLanguages -ReportDirPath $FixtureDir -BaseName 'Locale-Report' |
+            Should -BeExactly (@('de', 'en', 'it') | Sort-Object)
+    }
+
+    It 'leaves out the language whose source stands without its texts' {
+        Get-NeoIPCReportLanguages -ReportDirPath $TextsFixtureDir -BaseName 'Locale-Texts-Report' |
+            Should -BeExactly (@('en', 'it') | Sort-Object)
+    }
+
+    It 'gives English alone where no language has its texts' {
+        $bareDir = Join-Path $TestDrive 'Locale-Bare-Report'
+        New-Item -ItemType Directory -Path $bareDir | Out-Null
+        foreach ($name in @('Locale-Bare-Report', 'Locale-Bare-Report.de')) {
+            Set-Content -LiteralPath (Join-Path $bareDir "$name.qmd") -Value "---`ntitle: fixture`n---" -Encoding utf8NoBOM
+        }
+        Get-NeoIPCReportLanguages -ReportDirPath $bareDir -BaseName 'Locale-Bare-Report' |
+            Should -BeExactly 'en'
     }
 }

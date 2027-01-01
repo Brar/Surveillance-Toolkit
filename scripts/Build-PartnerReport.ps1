@@ -31,7 +31,7 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
     source of its language and hands the children LC_ALL de_AT.UTF-8, composed from the tag's parts; the
     source pins its own language's LC_ALL, so the territory reaches the output file's name and the
     children, not the rendered report. File names carry the tag folded to one lower-cased spelling
-    (de-AT and de_AT both name de_at). Tab-completion lists the locales the report ships.
+    (de-AT and de_AT both name de_at). Tab-completion lists the languages the report builds in.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
@@ -195,10 +195,8 @@ param(
 
     [ArgumentCompleter({
         param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-        @(
-            Get-ChildItem -LiteralPath "$PSScriptRoot/../reports/Partner-Report/" -File -Filter 'Partner-Report.*.qmd' |
-            Select-Object -ExpandProperty Name |
-            ForEach-Object { if ($_ -match 'Partner-Report\.(.+)\.qmd') { $Matches[1] } }) + 'en' |
+        Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
+        Get-NeoIPCReportLanguages -ReportDirPath (Join-Path $PSScriptRoot '..' 'reports' 'Partner-Report') -BaseName 'Partner-Report' |
             Where-Object { $_ -like "$wordToComplete*" } |
             Sort-Object
     })]
