@@ -19,6 +19,63 @@
 
 adm_problem_header_prefix: Admission event with the admission date
 bsi_problem_header_prefix: Primary Sepsis/BSI event with the infection date
+# The list of enrolments the render was asked to include and the platform
+# holds as cancelled, which stands behind the problems.
+cancelled_enrolments:
+  # Translators:
+  # The title of the list of cancelled enrolments, a heading in the report:
+  # use your language's capitalization for document headings.
+  heading: Cancelled Enrolments
+  # Translators:
+  # `@sec-solution-19` is a cross-reference the build resolves into a link
+  # to the section that explains cancelled enrolments. Keep it as written.
+  intro: >-
+    These enrolments were cancelled and count in no report. If one was
+    cancelled by mistake, please activate it again (see @sec-solution-19).
+  # Translators:
+  # One line of the list of cancelled enrolments. `{patient_link}` is replaced
+  # by a link to the patient's tracked entity instance dashboard, whose text
+  # is the patient's NeoIPC-ID; `{admission_date}` by the date of the
+  # admission event of the cancelled enrolment, a date in the date format of
+  # the report's language. Keep both as written.
+  item: "{patient_link} was admitted on {admission_date}."
+  # Translators:
+  # One line of the list of cancelled enrolments where the cancelled
+  # enrolment has no admission event. `{patient_link}` is replaced by a link
+  # to the patient's tracked entity instance dashboard, whose text is the
+  # patient's NeoIPC-ID. Keep it as written.
+  item_without_date: "{patient_link} has no admission event."
+# Translators:
+# Stands where the render asked for department codes and the platform knew
+# none of them, so the import refused. `{codes}` is replaced by the codes,
+# each as the report was asked for it, joined into a sentence the report
+# joins its lists with. Keep it as written.
+department_not_found: >-
+  No department was found for:
+  {codes}. The code may be misspelt, the department may be a test
+  department, or the account that created this report may have no access
+  to it.
+# Translators:
+# Stands where the render asked for several department codes and the returned
+# dataset names no patient record for some of them; per code, the report
+# cannot tell an empty department from a mistyped code, a test department, or
+# a department the account may not see. `{codes}` is replaced by the codes,
+# each as the report was asked for it, joined into a sentence the report
+# joins its lists with. Keep it as written.
+department_state_unclear: >-
+  No patient record was found for:
+  {codes}. The department may not have entered any yet, its code may be
+  misspelt, it may be a test department, or the account that created this
+  report may have no access to it.
+# Translators:
+# Stands where the report was asked for one department the platform names no
+# patient record for, and where a department of the report holds no patient
+# record. `{departments}` is replaced by the departments, each given by its
+# name and code, or by its code where the report has no name for it, joined
+# into a sentence the report joins its lists with. Keep it as written.
+department_without_records: >-
+  No patient record was found for:
+  {departments}.
 end_problem_header_prefix: Surveillance-End event with the surveillance end date
 enrolment_problem_header_prefix: Enrolment with the admission date
 # Translators:
@@ -61,6 +118,12 @@ header:
   validation_rules: Validation rules
 nec_problem_header_prefix: Necrotizing enterocolitis event with the infection date
 neoipc_surveillance_partner_code: NeoIPC Surveillance Partner Code
+# Translators:
+# Stands where the report found no patient record at all in the departments it
+# covers: the report says what it found instead of claiming that no problem
+# was detected, since a missing record is not a clean bill. Keep it as
+# written.
+no_patient_record_found: No patient record was found.
 no_problems_detected: >-
   No problem was detected in the data of the departments listed above as of
   the date this report was created.

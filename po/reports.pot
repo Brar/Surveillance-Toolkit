@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-30 15:02+0100\n"
+"POT-Creation-Date: 2027-01-01 12:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -7121,6 +7121,30 @@ msgstr ""
 msgid "Primary Sepsis/BSI event with the infection date"
 msgstr ""
 
+#. type: Hash Value: cancelled_enrolments heading
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Cancelled Enrolments"
+msgstr ""
+
+#. type: Hash Value: cancelled_enrolments intro
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "These enrolments were cancelled and count in no report. If one was cancelled by mistake, please activate it again (see @sec-solution-19)."
+msgstr ""
+
+#. type: Hash Value: cancelled_enrolments item
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{patient_link} was admitted on {admission_date}."
+msgstr ""
+
+#. type: Hash Value: cancelled_enrolments item_without_date
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{patient_link} has no admission event."
+msgstr ""
+
 #. type: Hash Value: compulsory_answers catheter_association
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
@@ -7241,6 +7265,24 @@ msgstr ""
 msgid "INV days and NIV days together"
 msgstr ""
 
+#. type: Hash Value: department_not_found
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No department was found for: {codes}. The code may be misspelt, the department may be a test department, or the account that created this report may have no access to it."
+msgstr ""
+
+#. type: Hash Value: department_state_unclear
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No patient record was found for: {codes}. The department may not have entered any yet, its code may be misspelt, it may be a test department, or the account that created this report may have no access to it."
+msgstr ""
+
+#. type: Hash Value: department_without_records
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No patient record was found for: {departments}."
+msgstr ""
+
 #. type: Hash Value: end_problem_header_prefix
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
@@ -7326,6 +7368,12 @@ msgstr ""
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "NeoIPC Surveillance Partner Code"
+msgstr ""
+
+#. type: Hash Value: no_patient_record_found
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No patient record was found."
 msgstr ""
 
 #. type: Hash Value: no_problems_detected
@@ -8561,6 +8609,7 @@ msgstr ""
 #: reports/Validation-Report/en/_solution_0016.Rmd:2
 #: reports/Validation-Report/en/_solution_0017.Rmd:2
 #: reports/Validation-Report/en/_solution_0018.Rmd:2
+#: reports/Validation-Report/en/_solution_0019.Rmd:2
 #, no-wrap
 msgid "\\newpage\n"
 msgstr ""
@@ -10541,4 +10590,37 @@ msgid ""
 "If you reopened the enrolment to edit its forms, complete it again as well (see @sec-solution-4).\n"
 "For an infant transferred or readmitted after the day of birth, the day of life at admission is a value the team records on the admission form, not one the platform sets; if the recorded value is wrong, reopen the admission form for editing (see @sec-solution-9), correct the day of life, and complete it again (see @sec-solution-8).\n"
 "The infection and procedure forms of the enrolment then need the same treatment as above: reopen them if completed (see @sec-solution-9), refresh the page (see @sec-solution-11) so the platform calculates their day of life again, and complete them again if they were completed (see @sec-solution-8), completing a reopened enrolment too (see @sec-solution-4).\n"
+msgstr ""
+
+#. type: Title ###
+#: reports/Validation-Report/en/_solution_0019.Rmd:6
+#, markdown-text, no-wrap
+msgid "Activating a Cancelled Enrolment {#sec-solution-19}"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_solution_0019.Rmd:9
+#, markdown-text, no-wrap
+msgid "An enrolment that was cancelled by mistake can be activated again in the tracked entity dashboard, where the cancelled enrolment stays visible in the patient record. In this report, each entry in the list of cancelled enrolments links to the tracked entity dashboard of the patient record that holds the enrolment.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_solution_0019.Rmd:11
+#, markdown-text, no-wrap
+msgid "Open the patient record in the tracked entity dashboard and select the cancelled enrolment from the history of enrolments, which the dashboard displays by date. Click on 'Activate' and confirm.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_solution_0019.Rmd:13
+#, markdown-text, no-wrap
+msgid "Since only one patient enrolment can be open at a time, another patient enrolment that is currently open may have to be completed or closed before a cancelled enrolment can be activated.\n"
+msgstr ""
+
+#. type: Fenced div block ({.callout-note})
+#: reports/Validation-Report/en/_solution_0019.Rmd:14
+#, no-wrap
+msgid ""
+"Whether the 'Activate' button is available depends on the permissions of your user account on the NeoIPC Surveillance platform.\n"
+"If the button is greyed out or attempts to activate cancelled patient enrolments fail, it is likely that your user account does not have the required permissions.\n"
+"In principle, the person designated as your hospital's project manager in the NeoIPC Surveillance cooperation agreement will always have the necessary permissions and can instruct us to grant or revoke these permissions for other members of your team.\n"
 msgstr ""

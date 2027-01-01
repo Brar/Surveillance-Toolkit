@@ -31,6 +31,23 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `-ReviewCopyNote` gives one. The report's title and the names of all files of
   the build name the review copy as well, and the title page and the PDF's own
   rights statement leave out the licence and the citation.
+- The Validation Report lists the enrolments of its departments that the
+  platform holds as cancelled: under the heading "Cancelled Enrolments", one
+  entry per cancelled enrolment with the patient's NeoIPC-ID linking to the
+  tracked entity instance dashboard and the date of the enrolment's admission
+  event. The enrolments change no finding; the list stands behind the
+  problems, also in a report without problems, and a new solution says how to
+  activate an enrolment that was cancelled by mistake. The report also names
+  where the request and the returned records disagree — codes the platform
+  has no department for, the one department asked for that holds no patient
+  record, several codes some of which stand outside the returned records, and
+  a department of the report that holds no patient record — each with its own
+  sentence, so none of these reads as a department without a problem. A
+  cancelled stay counts as a record in the department it stands in, in a
+  report that also covers the department in which its patient is registered.
+  A report that reads no record never claims that no problem was detected,
+  and the header keeps to what the request asked for even where no records
+  stand.
 - Every report in another language than English says that its translation is unofficial, whether people or
   artificial intelligence made it, that no expert has reviewed it yet, that the English edition is
   authoritative, and where corrections are welcome. The Reference Report says it in its imprint, and the Partner
@@ -58,6 +75,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - Straight quotation marks that a report's code writes come out as Dutch, French, Turkish, Hebrew, Afrikaans,
   and Nepali write them.
 - In the Validation Report's PDF, no heading of a patient, a stay, or an event stands alone at the end of a page.
+- The header of a Validation Report on a choice of rules names the rules that it leaves out without backslashes,
+  which stood before the commas and hyphens of their summaries.
 - In the Patient Data Report's PDF, no page holds the head of a table without a row beneath it, and no heading
   stands alone at the end of a page.
 - A report whose title, author, or keywords are translated only in part keeps its title: what lacks a translation

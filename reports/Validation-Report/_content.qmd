@@ -8,9 +8,9 @@
 
 :   `{r} format_timestamp_named(Sys.time(), sR)`
 
-`{r} term_label(if (nrow(departments) > 1) sR$header$departments else sR$header$department, sR)`
+`{r} term_label(if (nrow(header_departments) > 1) sR$header$departments else sR$header$department, sR)`
 
-:   `{r} paste(departments |> pull(code) |> sort(), collapse = ", ")`
+:   `{r} header_department_text(header_departments)`
 
 `{r} term_label(sR$header$validation_rules, sR)`
 
@@ -20,9 +20,11 @@
 #| output: asis
 
 # The entry joins the header's definition list: one definition per line of
-# the overview, each after a blank line.
-cat("", term_label(sR$header$validation_exceptions, sR), "",
-    paste0(":   ", exception_overview, "\n"), sep = "\n")
+# the overview, each after a blank line. Where the overview found nothing
+# honest to say, the label stands out with it.
+if (length(exception_overview) > 0L)
+  cat("", term_label(sR$header$validation_exceptions, sR), "",
+      paste0(":   ", exception_overview, "\n"), sep = "\n")
 ```
 
 ```{r Write problems intro}
@@ -46,9 +48,30 @@ localized_text_file <- function(name) {
 # sentence says that it did; with findings, the hint on requesting an
 # exception comes first, and a note on warnings follows the introduction
 # where a warning found one.
-if (nrow(problems) == 0L) {
+#
+# Three states of the request the findings say nothing about get a sentence
+# of their own where the findings begin, and so does a department the import
+# returned without a patient record; the setup chunk's comment gives the
+# states and their sentences. None of these can read as a department without
+# a problem: where the report has nothing else to say, its sentence stands
+# in place of the claim that no problem was detected, and where other
+# departments of the same report have records, it comes before the claim
+# or the findings.
+department_state_texts <- c(department_not_found_text,
+                            department_state_unclear_text,
+                            department_no_record_text,
+                            departments_without_records_text)
+department_state_texts <- department_state_texts[department_state_texts != ""]
+for (department_state_text in department_state_texts)
+  cat(department_state_text, "", sep = "\n")
+if (nrow(problems) == 0L && problems_claim_allowed) {
   cat(if (records_exempted) sR$no_problems_detected_exempted else sR$no_problems_detected, "\n")
-} else {
+} else if (nrow(problems) == 0L && length(department_state_texts) == 0L) {
+  # No department in scope held a record, and none of the sentences above
+  # says so: the report says what it found instead of the claim, so a missing
+  # record never reads as no problem.
+  cat(sR$no_patient_record_found, "\n")
+} else if (nrow(problems) > 0L) {
   cat("", "::: {.callout-note}",
       paste("##", sR$exception_request_hint_title),
       "",
@@ -65,6 +88,96 @@ if (nrow(problems) == 0L) {
 ```
 
 {{< include _problems.qmd >}}
+
+```{r Write cancelled enrolments}
+#| output: asis
+
+# The list of cancelled enrolments stands behind the problems and before
+# their explanations: it is a matter of the dataset's state, not a finding,
+# and it also prints in a report without problems. The dataset always
+# carries the cancelled enrolments (the setup asks for them), so the list
+# prints wherever the dataset holds one; a report that has none says nothing
+# about them. The intro line points at the solution, and the chunk after the
+# problem details prints the solution where the details' solutions section
+# does not.
+cancelled_enrolment_rows <- NULL
+cancelled_list_printed <- FALSE
+
+if (!is.null(data) && "status" %in% names(data$enrollments)) {
+  cancelled_event_dates <- data$events |>
+    dplyr::filter(as.character(.data$event_type_key) == "adm") |>
+    dplyr::select("enrollment_key", "admission_date" = "occurredAt")
+  cancelled_enrolment_rows <- data$enrollments |>
+    dplyr::filter(.data$status == "CANCELLED") |>
+    dplyr::inner_join(
+      departments |> dplyr::select("department_key"),
+      dplyr::join_by("department_key")) |>
+    dplyr::left_join(
+      departments |>
+        dplyr::select("department_key", "department_name" = "displayShortName",
+                      "department_code" = "code",
+                      "department_orgunit" = "orgUnit"),
+      dplyr::join_by("department_key")) |>
+    dplyr::left_join(
+      data$patients |>
+        dplyr::select("patient_key", "patient_id", "trackedEntity"),
+      dplyr::join_by("patient_key")) |>
+    dplyr::left_join(cancelled_event_dates, dplyr::join_by("enrollment_key")) |>
+    dplyr::arrange(.data$department_name, .data$department_orgunit,
+                   .data$admission_date, .data$enrolledAt, .data$enrollment)
+}
+
+if (!is.null(cancelled_enrolment_rows) && nrow(cancelled_enrolment_rows) > 0L) {
+  # The intro names the solution it sends the reader to. That solution
+  # prints in exactly one place with every report that prints the list: with
+  # the problem details' solutions where those cite it, and as a section of
+  # its own otherwise — see the chunk after the problem details.
+  cat(header(sR$cancelled_enrolments$heading, 2, numbered = TRUE),
+      as.character(sR$cancelled_enrolments$intro), "", sep = "\n")
+  # A short name carried by two of the rendered departments is ambiguous
+  # where the list shows both: each of them then carries its code in the
+  # heading, while a name carried by one department alone stands plain.
+  shared_names <- cancelled_enrolment_rows |>
+    dplyr::distinct(.data$department_orgunit, .data$department_name) |>
+    dplyr::count(.data$department_name) |>
+    dplyr::filter(.data$n > 1L)
+  dept_headings <- ifelse(
+    cancelled_enrolment_rows$department_name %in% shared_names$department_name,
+    paste0(escape_markdown(cancelled_enrolment_rows$department_name), " (",
+           escape_markdown(cancelled_enrolment_rows$department_code), ")"),
+    escape_markdown(cancelled_enrolment_rows$department_name))
+  for (dept_index in seq_len(nrow(cancelled_enrolment_rows))) {
+    row <- cancelled_enrolment_rows[dept_index, ]
+    if (dept_index == 1L ||
+        !identical(row$department_orgunit,
+                   cancelled_enrolment_rows$department_orgunit[dept_index - 1L])) {
+      # The blank lines around the department name are what make Pandoc read
+      # the items below it as a list: a `* ` line right below a paragraph
+      # line is paragraph text with a stray asterisk.
+      cat("\n", dept_headings[dept_index], "\n\n", sep = "")
+    }
+    # The id links to the tracked entity dashboard the way the problem
+    # list does, so the reader can open the cancelled enrolment from the
+    # list. The id is whatever the department typed: escaped, it cannot
+    # close the link text.
+    patient_link <- paste0(
+      "[", escape_markdown(row$patient_id), "](", tracker_capture_base,
+      "#/dashboard?program=", NeoIPC_ProgramId,
+      "&ou=", row$department_orgunit,
+      "&tei=", row$trackedEntity, ")")
+    item <- if (is.na(row$admission_date))
+      interpolate_translation(sR$cancelled_enrolments$item_without_date,
+                              patient_link = patient_link) else
+      interpolate_translation(
+        sR$cancelled_enrolments$item,
+        patient_link = patient_link,
+        admission_date = format_date_named(as.Date(row$admission_date), sR))
+    cat(paste0("* ", as.character(item), "\n"))
+  }
+  cat("\n")
+  cancelled_list_printed <- TRUE
+}
+```
 
 ```{r Write problem details}
 #| output: asis
@@ -156,6 +269,26 @@ for (solution_file in solution_files) {
 
 }
 
+}
+```
+
+```{r Write the cancelled enrolment solution}
+#| output: asis
+
+# The solution the list of cancelled enrolments points at prints once per
+# report: with the problem details' solutions where that section cites it,
+# and as a section of its own behind the list where it does not — including
+# where the report has no findings to explain at all. `solution_ids` is the
+# set that section prints, closed over the details' own citations, and it
+# exists only where the problem details printed.
+if (isTRUE(cancelled_list_printed) &&
+    !(exists("solution_ids") && 19L %in% solution_ids)) {
+  cat(
+    sep = "\n",
+    knitr::knit_child(text = readr::read_file(
+      localized_text_file("_solution_0019.Rmd")), quiet = TRUE),
+    ""
+  )
 }
 ```
 
