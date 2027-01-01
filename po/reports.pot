@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-30 17:13+0100\n"
+"POT-Creation-Date: 2027-01-01 09:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -6968,7 +6968,7 @@ msgstr ""
 #. type: Hash Value: department_without_records
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The platform holds no patient record for: {departments}."
+msgid "No patient record was found for: {departments}."
 msgstr ""
 
 #. type: Hash Value: end_problem_header_prefix
@@ -7056,6 +7056,12 @@ msgstr ""
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "NeoIPC Surveillance Partner Code"
+msgstr ""
+
+#. type: Hash Value: no_patient_record_found
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No patient record was found."
 msgstr ""
 
 #. type: Hash Value: no_problems_detected
