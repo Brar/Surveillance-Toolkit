@@ -15,10 +15,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
-- The income groups on a report's title page and in the notes that name them stand in the World Bank's
-  own order — high, upper middle, lower middle, low, then the classes the reports do not know, and last
-  the countries without a class — in every language, where their order followed the alphabet of the group
-  names before. The countries within a group keep that alphabet.
+- The income groups on a report's title page and in the notes that name them stand in the World Bank's own
+  order in every language: high, upper middle, lower middle, low, then a class that the reports do not know,
+  and last the countries without a class. The title page followed the alphabet of the translated names before,
+  and the notes that of the groups' codes. The countries within a group keep the alphabet.
 
 ## [0.5.0-alpha] - 2027-01-02
 

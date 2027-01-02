@@ -204,12 +204,12 @@ test_that("the notes of both reports name the groups in the list's order", {
     mixed <- env$detect_mixed_wb_classes(income_countries(), "full")
     # The reference note reads its classes through `sort()`, which drops the
     # missing one before any name is read: it names the known classes only,
-    # as today, and names those in the order the list gives them.
+    # in the order the list gives them.
     expect_identical(mixed$class_names,
                      paste("High income", "Upper middle income",
                            "Lower middle income", "Low income", sep = ", "))
     # A reference dataset of one known class and countries without one stays
-    # one class to the note, as it reads today.
+    # one class to the note: the note's `sort()` drops the missing class.
     single <- income_countries()
     single$wb_class <- c("H", NA, NA, NA, NA)
     expect_identical(env$detect_mixed_wb_classes(single, "full")$has_mixed,

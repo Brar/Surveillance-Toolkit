@@ -601,14 +601,14 @@ income_group_label <- function(key, class_order) {
   if (is.null(val) || is.na(val)) sR$not_available else val
 }
 
-# The localized names of a dataset's classes, joined for a sentence and named
-# in the order of the title page's list: the known classes in the order of
-# `world_bank_class_keys`, the others, unknown classes and a missing class
+# The localized names of a dataset's classes, joined for a sentence: the known
+# classes in the order of the title page's list, that of
+# `world_bank_class_keys`, and the others, unknown classes and a missing class
 # among them, in the order the argument carries them. The two reports' notes
 # of their classes name them here, so no note's own sort and no translated
 # name decides that order. Both notes hand in what their own unique-and-sort
 # step kept: the Partner's filter drops the missing class, and the Reference's
-# `sort()` drops it, so what arrives here is what each note reads today.
+# `sort()` drops it, so what arrives here is what each note reads.
 localised_world_bank_class_list <- function(classes) {
   rank <- match(as.character(classes), names(world_bank_class_keys))
   known <- as.character(classes)[!is.na(rank)]
@@ -1552,7 +1552,7 @@ format_countries <- function(countries) {
             as.integer(match(.data$wb_class_key,
                              names(world_bank_class_keys))),
           is.na(.data$wb_class_key) ~ 6L,
-          TRUE ~ 5L),
+          .default = 5L),
         # Where the dataset first carries each group, so the summarise's rows
         # keep that order and the arrange below needs no tie-breaker.
         wb_class_first = match(
