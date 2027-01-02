@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2027-01-01 19:06+0100\n"
+"POT-Creation-Date: 2027-01-02 09:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -655,8 +655,8 @@ msgstr ""
 msgid "; "
 msgstr ""
 
-#. type: Hash Value: headerList listSeparator
-#: reports/common.yaml:1
+#. type: Hash Value: translationNotice names listSeparator
+#: reports/common.yaml:1 reports/translation-notice.yaml:1
 #, no-wrap
 msgid ", "
 msgstr ""
@@ -1345,8 +1345,8 @@ msgstr ""
 msgid "All surveillance end dates"
 msgstr ""
 
-#. type: Hash Value: headerList and
-#: reports/common.yaml:1
+#. type: Hash Value: translationNotice names and
+#: reports/common.yaml:1 reports/translation-notice.yaml:1
 #, no-wrap
 msgid " and "
 msgstr ""
@@ -1429,8 +1429,8 @@ msgstr ""
 msgid "The report's own text is licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence; as the third-party content it reproduces is licensed for non-commercial use, the report as a whole may be used only for non-commercial purposes."
 msgstr ""
 
-#. type: Hash Value: headerList listJoin
-#: reports/common.yaml:1
+#. type: Hash Value: translationNotice names listJoin
+#: reports/common.yaml:1 reports/translation-notice.yaml:1
 #, no-wrap
 msgid "{rest}, and {last}"
 msgstr ""
@@ -4609,16 +4609,22 @@ msgstr ""
 msgid "Corrections and suggestions are welcome at {url}."
 msgstr ""
 
-#. type: Hash Value: translationNotice made human_reviewed
+#. type: Hash Value: translationNotice made improved
 #: reports/translation-notice.yaml:1
 #, no-wrap
-msgid "This edition was translated from the English original by human translators. An expert has reviewed the whole text."
+msgid "Improvements and corrections came from human contributors."
 msgstr ""
 
-#. type: Hash Value: translationNotice made human_unreviewed
+#. type: Hash Value: translationNotice made improved_named
 #: reports/translation-notice.yaml:1
 #, no-wrap
-msgid "This edition was translated from the English original by human translators, and no expert has reviewed it yet."
+msgid "Improvements and corrections came from human contributors: {names}."
+msgstr ""
+
+#. type: Hash Value: translationNotice made initial
+#: reports/translation-notice.yaml:1
+#, no-wrap
+msgid "The initial translation was made by artificial intelligence (machine translation)."
 msgstr ""
 
 #. type: Hash Value: translationNotice made machine_reviewed
@@ -4633,34 +4639,28 @@ msgstr ""
 msgid "This edition was translated from the English original by artificial intelligence (machine translation), and no expert has reviewed it yet."
 msgstr ""
 
-#. type: Hash Value: translationNotice made mixed_reviewed
+#. type: Hash Value: translationNotice made reviewed
 #: reports/translation-notice.yaml:1
 #, no-wrap
-msgid "This edition was translated from the English original partly by human translators and partly by artificial intelligence (machine translation). An expert has reviewed the whole text."
+msgid "An expert has reviewed the whole text."
 msgstr ""
 
-#. type: Hash Value: translationNotice made mixed_unreviewed
+#. type: Hash Value: translationNotice made unreviewed
 #: reports/translation-notice.yaml:1
 #, no-wrap
-msgid "This edition was translated from the English original partly by human translators and partly by artificial intelligence (machine translation), and no expert has reviewed it yet."
+msgid "No expert has reviewed the whole text yet."
 msgstr ""
 
-#. type: Hash Value: translationNotice short human
+#. type: Hash Value: translationNotice short improved
 #: reports/translation-notice.yaml:1
 #, no-wrap
-msgid "Unofficial translation. The English edition is authoritative. Corrections: {url}"
+msgid "Unofficial translation by artificial intelligence, improved by human contributors. The English edition is authoritative. Corrections: {url}"
 msgstr ""
 
 #. type: Hash Value: translationNotice short machine
 #: reports/translation-notice.yaml:1
 #, no-wrap
 msgid "Unofficial translation by artificial intelligence. The English edition is authoritative. Corrections: {url}"
-msgstr ""
-
-#. type: Hash Value: translationNotice short mixed
-#: reports/translation-notice.yaml:1
-#, no-wrap
-msgid "Unofficial translation, partly by artificial intelligence. The English edition is authoritative. Corrections: {url}"
 msgstr ""
 
 #. type: Hash Value: translationNotice unofficial

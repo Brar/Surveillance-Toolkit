@@ -3,9 +3,14 @@
 
 <#
 .SYNOPSIS
-    Gates that the line above the notice on a report's translation stands on the notice's page.
+    Gates that the notice on a report's translation prints names as they stand, and that the line above it stands on
+    its page.
 
 .DESCRIPTION
+    A name in the notice is a person's, so neither Pandoc nor the text font may set one of its signs in another way, as
+    they set the quotation marks, apostrophes, and hyphens of a text. reports/tests/testthat/test-translation-notice.R
+    reads the same names in HTML, for which no LuaLaTeX is needed.
+
     The notice closes the PDF of a translated Partner Report, Validation Report, and Patient Data Report, wherever on
     a page the text before it ends, and a line sets it off from that text. The reports' own function writes both
     here, and LuaLaTeX sets them beneath texts of growing height, each part writing its page to the log as the
@@ -21,6 +26,79 @@ BeforeAll {
 }
 
 Describe 'The notice that closes a translated report' {
+    It 'prints a name in the PDF as it stands' {
+        if (-not $script:CanRender) { Set-ItResult -Skipped -Because 'R, Quarto, or LuaLaTeX is not installed'; return }
+        $names = "Bo `"Bob`" O'Neil--Lee", 'J. R. Smith...', "D'Arc-'t", '*a_b* [c] #1 $2 {names} \x ~y^ `z`', 'Олексій Ґудзь',
+            'Bo ,,Bob'''' <<Lee>> ``Al`` !`a? ?`b!', "M.ª Ɔbɛ D´Arc Ann`u{2011}Lee Jo–Ann—Al",
+            "Bo `u{201C}Bob`u{201D} ‘Al’ `u{201E}Lee`u{201C} «Jo» … D’Arc", "Bo ‘‘Bob’’"
+        $folder = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'names')).FullName
+        foreach ($place in 0..($names.Count - 1)) {
+            $own = (New-Item -ItemType Directory -Path (Join-Path $folder $place)).FullName
+            [System.IO.File]::WriteAllText((Join-Path $own '_translations.yaml'), "corrections_url: `"https://example.org/`"`nlanguages:`n  de:`n    reviewed: false`n")
+            $quoted = $names[$place].Replace('\', '\\').Replace('"', '\"')
+            [System.IO.File]::WriteAllText((Join-Path $own 'translators.de.yaml'), "improved_by_people: true`ncontributors:`n  - `"$quoted`"`n")
+        }
+        $script = Join-Path $folder 'print.R'
+        [System.IO.File]::WriteAllText($script, (@(
+                    'source("helpers.R")'
+                    'source("translation-notice.R")'
+                    'folder <- commandArgs(TRUE)[[1L]]'
+                    'sR <- yaml::read_yaml("../translation-notice.yaml")'
+                    'knitr::opts_knit$set(rmarkdown.pandoc.to = "latex")'
+                    "notices <- vapply(0:$($names.Count - 1), function(place)"
+                    '  translation_notice(sR, "de", names = TRUE, dir = file.path(folder, place))$long, "")'
+                    'writeLines(enc2utf8(paste0(notices, "\n")), file.path(folder, "notice.md"), useBytes = TRUE)'
+                ) -join "`n"))
+        Push-Location $script:Common
+        try {
+            $said = & Rscript --vanilla $script $folder 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $said
+        } finally {
+            Pop-Location
+        }
+        # Into a file, since Quarto's Pandoc loses output that it writes into a pipe.
+        $filter = Join-Path $script:Common '..' 'filters' 'pandoc-quotes.lua'
+        & quarto pandoc --from markdown --to latex --wrap=none --metadata lang=de --lua-filter $filter -o (Join-Path $folder 'notice.latex') (Join-Path $folder 'notice.md')
+        $LASTEXITCODE | Should -Be 0
+
+        # The signs as the text font sets them, whose ligatures turn a bare quotation mark into a curly one. They go into
+        # a file, since MiKTeX breaks the lines of the log after 79 characters whatever limit it is given.
+        [System.IO.File]::WriteAllText((Join-Path $folder 'set.tex'), (@(
+                    '\documentclass{article}\usepackage{fontspec}\usepackage{hyperref}'
+                    '\IfFontExistsTF{EB Garamond}{}{\typeout{NO FONT}\stop}\setmainfont{EB Garamond}'
+                    '\directlua{luatexbase.add_to_callback("post_linebreak_filter", function(head)'
+                    '  local text = ""'
+                    '  local function read(list) for item in node.traverse(list) do'
+                    '    if item.id == node.id("glyph") then text = text .. utf8.char(item.char)'
+                    '    elseif item.id == node.id("glue") and item.width > 0 then text = text .. " "'
+                    '    elseif item.id == node.id("disc") and item.replace then read(item.replace)'
+                    '    elseif item.id == node.id("hlist") and item.head then read(item.head) end end end'
+                    '  read(head) signs:write(text, string.char(10)) return true end, "read")'
+                    '  signs = io.open("signs.txt", "wb")}'
+                    # Each notice on one line, so that no space is lost at the end of one.
+                    '\begin{document}\hsize5000pt\parindent0pt'
+                    [System.IO.File]::ReadAllText((Join-Path $folder 'notice.latex'))
+                    '\par\directlua{signs:close()}\end{document}') -join "`n"))
+        Push-Location $folder
+        try {
+            $said = & lualatex -interaction=nonstopmode set.tex 2>&1 | Out-String
+            $code = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        if ($said -match 'NO FONT') { Set-ItResult -Skipped -Because 'EB Garamond is not installed'; return }
+        $code | Should -Be 0 -Because $said
+        $lines = [System.IO.File]::ReadAllLines((Join-Path $folder 'signs.txt'))
+        $lines | Should -HaveCount $names.Count -Because 'the page has a notice for each name'
+        $wrong = foreach ($place in 0..($names.Count - 1)) {
+            $stop = $names[$place].EndsWith('.') ? '' : '.'
+            if (-not $lines[$place].Contains("human contributors: $($names[$place])$stop No", [StringComparison]::Ordinal)) {
+                "$($names[$place]) in '$($lines[$place])'"
+            }
+        }
+        $wrong | Should -BeNullOrEmpty
+    }
+
     It 'has its line above it on every page it can begin on' {
         if (-not $script:CanRender) { Set-ItResult -Skipped -Because 'R, Quarto, or LuaLaTeX is not installed'; return }
         $printing = @(

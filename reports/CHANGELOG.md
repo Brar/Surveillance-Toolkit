@@ -13,6 +13,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+### Changed
+
+- In a language whose translation people improved, the reports say so: that artificial intelligence made the
+  initial translation, and that improvements and corrections came from human contributors. They said before that
+  people translated the texts in part. The Reference Report and the Partner Report name those who agreed to it.
+  The names stand in `translators.yaml` at the top of the repository, which begins without any.
+
 ## [0.5.0-alpha] - 2027-01-02
 
 ### Added
