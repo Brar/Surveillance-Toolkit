@@ -13,6 +13,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+### Changed
+
+- The income groups on a report's title page and in the notes that name them stand in the World Bank's
+  own order — high, upper middle, lower middle, low, then the classes the reports do not know, and last
+  the countries without a class — in every language, where their order followed the alphabet of the group
+  names before. The countries within a group keep that alphabet.
+
+## [0.5.0-alpha] - 2027-01-02
+
 ### Added
 
 - All five reports come in German, Greek, Spanish, Estonian, French, Italian, Lithuanian, Dutch, Swedish,
@@ -57,10 +66,22 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
-- The income groups on a report's title page and in the notes that name them stand in the World Bank's
-  own order — high, upper middle, lower middle, low, then the classes the reports do not know, and last
-  the countries without a class — in every language, where their order followed the alphabet of the group
-  names before. The countries within a group keep that alphabet.
+- The Validation Report explains one problem at a time. Each message leads to
+  one explanation, which says in plain words what is wrong and what to do, and
+  the report prints an explanation or a solution only where one of its messages
+  needs it. The explanations of the antibiotic substances, the codes of a
+  surgical procedure, the operations before a surgical site infection, the
+  departments of a record, the secondary bloodstream infection, and the blank
+  answers, which covered several problems each, are divided, and their messages
+  are shorter. Missing patient days and an infectious agent without its name
+  have a message and an explanation of their own. The explanations say where
+  the platform can delete values as soon as a form is open for editing, so that
+  they are noted first. A message on a surgical site infection names every
+  operation that is in question, where it named one of them before. Three new
+  solutions say how to remove an antibiotic substance entry, correct the codes
+  of a surgical procedure, and enter a missing compulsory answer. The public
+  page of the validation rules (`docs/validation-rules.md`) names every
+  explanation of a rule.
 - The text that Quarto writes itself, such as "Table 1", comes from the reports' own translations in every
   language, where Quarto's own leave some of it in English.
 - The Partner Certificate places the signature, the signatory, and the date by itself in every language, so
