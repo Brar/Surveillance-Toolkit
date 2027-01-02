@@ -19,6 +19,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   order in every language: high, upper middle, lower middle, low, then a class that the reports do not know,
   and last the countries without a class. The title page followed the alphabet of the translated names before,
   and the notes that of the groups' codes. The countries within a group keep the alphabet.
+- In a language whose translation people improved, the reports say so: that artificial intelligence made the
+  initial translation, and that improvements and corrections came from human contributors. They said before that
+  people translated the texts in part. The Reference Report and the Partner Report name those who agreed to it.
+  The names stand in `translators.yaml` at the top of the repository, which begins without any.
 
 ## [0.5.0-alpha] - 2027-01-02
 

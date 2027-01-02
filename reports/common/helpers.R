@@ -520,14 +520,16 @@ places_of_sources <- function(agent_tables, bsi_kinds, risk_factors,
 #'
 #' @param names The names, in their order.
 #' @param sR The string resources.
+#' @param words The strings that join them: `and`, `listJoin`, and
+#'   `listSeparator`.
 #' @return One string, or `names` as they are where there is at most one.
-join_names <- function(names, sR) {
+join_names <- function(names, sR, words = sR$headerList) {
   n <- length(names)
   if (n <= 1L) return(names)
-  if (n == 2L) return(paste0(names[[1L]], sR$headerList$and, names[[2L]]))
+  if (n == 2L) return(paste0(names[[1L]], words$and, names[[2L]]))
   as.character(interpolate_translation(
-    sR$headerList$listJoin, .open = "{", .close = "}",
-    rest = paste(names[-n], collapse = sR$headerList$listSeparator),
+    words$listJoin, .open = "{", .close = "}",
+    rest = paste(names[-n], collapse = words$listSeparator),
     last = names[[n]]))
 }
 
@@ -3973,6 +3975,26 @@ escape_markdown_translation <- function(x) {
   x <- gsub("([!#$%&()*+,/:;<=>?@\\[\\\\\\]^_`{|}~])", "\\\\\\1", x, perl = TRUE)
   x <- sub("^-", "\\\\-", x, perl = TRUE)
   sub("^([[:alnum:]]+)\\.", "\\1\\\\.", x, perl = TRUE)
+}
+
+#' A text that prints sign by sign as it stands
+#'
+#' Unlike a translation's, its quotation marks, apostrophes, hyphens, and full
+#' stops are escaped as well, since the typography of a person's name is the
+#' person's own.
+#' @param x character vector
+#' @param latex Whether the document becomes a PDF by way of LaTeX, where the
+#'   ligatures of the text font set some signs in another way than they stand
+#' @return the vector as Markdown, with every ASCII punctuation character escaped
+escape_markdown_literal <- function(x, latex = knitr::is_latex_output()) {
+  x <- gsub("([!-/:-@\\[-`{-~])", "\\\\\\1", x, perl = TRUE)
+  if (!latex) return(x)
+  # Pandoc hands these to LaTeX as they are, and the font makes curly marks of the
+  # first two and one quotation mark of two of the others. Hyphens and apostrophes
+  # Pandoc keeps from it itself.
+  x <- gsub("\\`", "`\\textasciigrave{}`{=latex}", x, fixed = TRUE)
+  x <- gsub("\\\"", "`\\textquotedbl{}`{=latex}", x, fixed = TRUE)
+  gsub("([,<>])(?=\\\\\\1)", "\\1`\\\\/`{=latex}", x, perl = TRUE)
 }
 
 # A sentence in a table's place, shaped as a one-cell longtable in the PDF so
